@@ -609,14 +609,13 @@ th{color:var(--muted)}
 </select><h2 id="playerSetupHeading">球員 + 第一洞開球距離</h2><div class="grid4" id="playerInputs"></div><div class="grid" style="margin-top:12px"><button class="btn2" onclick="loadLastGroup()">載入上一場</button><button class="btn2" onclick="renderMatchups()">載入個人對戰</button><button onclick="startRound()">開始回合</button></div><p class="small"><span id="gameModeNote">可同時勾選四種玩法；只輸入一次桿數，各玩法分開計分，個人對戰只計算一次。</span></p></div>
 <div class="card" id="individualMatchupCard"><h2>個人對戰</h2><label class="toggle">
   <input type="checkbox" id="useIndividualMatchups" checked onchange="toggleIndividualMatchups(this.checked)">
-  使用個人對戰
+  Par 3 最後讓
   <br>
 
-<label class="toggle">
+</label><label class="toggle">
   <input type="checkbox" id="countPar3Strokes">
-  立偉模式
-</label>
-</label><div id="matchupSetup" class="small">請先輸入球員，然後點選載入個人對戰。</div></div></section>
+  按照球場 Handicap
+</label><p class="small">勾選按照球場 Handicap 時，依球場差點順序讓桿；否則 Par 3 最後讓。取消第一個勾選則關閉個人對戰。</p><div id="matchupSetup" class="small">請先輸入球員，然後點選載入個人對戰。</div></div></section>
 <section id="scorePage" class="page hidden"><div id="scoreContent"></div></section><section id="liveViewer" class="page hidden">
   <div id="liveViewerContent"></div>
 </section><section id="costs" class="page hidden"><div id="personalCostsContent"></div></section><section id="summary" class="page hidden"><div id="summaryContent"></div></section><section id="data" class="page hidden"><div class="card"><h2>資料庫</h2><button class="btn2" onclick="forceFullSync(this)">重新同步資料</button><div id="dataView" class="small" style="margin-top:10px"></div></div></section><section id="admin" class="page hidden"><div id="adminContent"></div><div id="coursePhotosAdmin" class="card"></div></section></div>
@@ -2208,7 +2207,7 @@ let selected組合=
     initialRanks:ranks,
     matchups:n===1?[]:readMatchups(),
     larryMode:n>1&&document.getElementById('countPar3Strokes')?.checked===true,
-    course,
+    course:course.map(h=>({...h,individualStrokeRuleVersion:2})),
     scores:Array.from({length:18},()=>Array(currentPlayers().length).fill('')),
     putts:Array.from({length:18},()=>Array(currentPlayers().length).fill(2)),
     created:new Date().toISOString()
@@ -2312,6 +2311,14 @@ function eligibleStrokeHoles(course,n,startHoleIndex=0,larryMode=false){
   const countPar3 = larryMode === true;
   const total = Math.max(0, Math.min(18, Number(n) || 0));
   if(!total) return [];
+
+  // Preserve legacy allocation for historical rounds.
+  if(course[0]?.individualStrokeRuleVersion===2){
+    return [...course].sort((a,b)=>{
+      const parPriority=countPar3?0:Number(Number(a.par)===3)-Number(Number(b.par)===3);
+      return parPriority || Number(a.hcp)-Number(b.hcp) || Number(a.roundHole)-Number(b.roundHole);
+    }).slice(0,total).map(h=>h.roundHole);
+  }
 
   // Odd-numbered handicaps give the extra stroke to the nine that is played first.
   // Example: 7 strokes = 4 on the starting nine and 3 on the other nine.
