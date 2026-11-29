@@ -2155,7 +2155,10 @@ function loadActiveRound(){
 function clearActiveRound(){
   localStorage.removeItem('fortisActiveRound');
 }
+function validFortisPlayerName(value){const name=String(value??'').normalize('NFKC').trim();return !!name&&!/^(?:球員|玩家|player|guest)\s*\d+$/i.test(name);}
+function requireFortisPlayerNames(names){if(!Array.isArray(names)||!names.length||names.some(n=>!validFortisPlayerName(n))){alert('請輸入每位球員的真實姓名或暱稱，不可使用預設球員名稱。');return false;}if(new Set(names.map(n=>n.normalize('NFKC').trim().toLowerCase())).size!==names.length){alert('同一回合的球員姓名不可重複。');return false;}return true;}
 function startRound(){
+  if(!requireFortisPlayerNames(currentPlayers()))return;
   if(roundActionPending) return;
   if(!document.getElementById('matchupSetup').querySelector('.match')) renderMatchups();
 
@@ -2933,6 +2936,7 @@ async function shareRoundAchievements(){
   try{if(navigator.share)await navigator.share({title:'地獄倒霉鬼 回合獎項',text});else{await navigator.clipboard.writeText(text);alert('獎項內容已複製');}}catch(e){if(e.name!=='AbortError')alert('分享失敗：'+e.message)}
 }
 async function saveRound(){
+if(round&&!requireFortisPlayerNames(round.players))return;
 if(round?.gameMode==='crossGroup'){await saveCrossRound();return;}
 if(roundActionPending || !round) return;
 if(FortisGameModes.multiple(round)||['highLowTotal','highLow'].includes(round.gameMode)||(round.gameMode==='vegas'&&round.separateGame)){if(round.scores.some(row=>row.some(s=>!Number.isInteger(s)||s<1||s>999))){alert('請完成全部 18 洞，桿數不會自動補標準桿。');return;}}
@@ -4594,7 +4598,7 @@ async function refreshPlayerWarnings(target){
 }
 async function adminRegisterPlayer(raw){
   if(currentProfile?.role!=='admin')return;
-  const name=String(raw||'').trim();if(!name)return alert('請輸入球員名稱');
+  const name=String(raw||'').trim();if(!validFortisPlayerName(name))return alert('請輸入球員姓名或暱稱，不可使用預設球員名稱。');
   try{
     const players=await loadPaged('players?select=id,name,active&order=id');
     const existing=players.find(p=>playerNameKey(p.name)===playerNameKey(name));
@@ -4650,7 +4654,7 @@ async function adminAddCourse(){
     alert('新增球場失敗：'+e.message);
   }
 }
-async function adminSaveMatchup(){try{let giver=document.getElementById('admGiver').value.trim(), receiver=document.getElementById('admReceiver').value.trim(), holes_given=+(document.getElementById('admHoles').value||0); if(!giver||!receiver) return alert('Enter giver and receiver'); let existing=db.matchups.find(m=>pairKey(m.giver,m.receiver)===pairKey(giver,receiver)); if(existing) await sb(`matchups?id=eq.${existing.id}`,{method:'PATCH',body:JSON.stringify({giver,receiver,holes_given,updated_at:new Date().toISOString()})}); else await sb('matchups',{method:'POST',body:JSON.stringify({giver,receiver,holes_given})}); alert('Matchup saved'); await loadAll(); renderAdmin();}catch(e){alert('Save matchup failed: '+e.message)}}
+async function adminSaveMatchup(){try{let giver=document.getElementById('admGiver').value.trim(), receiver=document.getElementById('admReceiver').value.trim(), holes_given=+(document.getElementById('admHoles').value||0); if(!validFortisPlayerName(giver)||!validFortisPlayerName(receiver)) return alert('請輸入有效的球員姓名，不可使用預設名稱。'); let existing=db.matchups.find(m=>pairKey(m.giver,m.receiver)===pairKey(giver,receiver)); if(existing) await sb(`matchups?id=eq.${existing.id}`,{method:'PATCH',body:JSON.stringify({giver,receiver,holes_given,updated_at:new Date().toISOString()})}); else await sb('matchups',{method:'POST',body:JSON.stringify({giver,receiver,holes_given})}); alert('Matchup saved'); await loadAll(); renderAdmin();}catch(e){alert('Save matchup failed: '+e.message)}}
 function renderProductionInfrastructureCard(){
   if(currentProfile?.role!=='admin') return;
   const root=document.getElementById('adminContent');
@@ -5428,6 +5432,7 @@ function setCrossScore(h,i,value){
  round.scores[h][i]=score;saveActiveRound();syncLiveRound();renderScore();
 }
 async function saveCrossRound(){
+ if(round&&!requireFortisPlayerNames(round.players))return;
  if(roundActionPending||!round)return;
  roundActionPending=true;
  try{
