@@ -10,7 +10,7 @@
   
 <script src="/scripts/weather.js?v=2026.11.15.04"></script><link rel="stylesheet" href="/styles/weather.css?v=2026.11.15.02">
 <script src="/scripts/personal-round-amounts.js?v=2026.11.01.07"></script><link rel="stylesheet" href="/styles/personal-round-amounts.css?v=2026.11.01.07">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/game-modes.js?v=2026.11.27.05"></script><script src="/scripts/high-low.js?v=2026.11.27.01"></script><script src="/scripts/high-low-ui.js?v=2026.11.27.05"></script><script src="/scripts/vegas.js?v=2026.10.24.02"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/game-modes.js?v=2026.12.01.01"></script><script src="/scripts/high-low.js?v=2026.12.01.01"></script><script src="/scripts/high-low-ui.js?v=2026.11.27.05"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -2237,7 +2237,7 @@ function calcFortis(r){
   let totals=Array(n).fill(0), rows=[];
 
   let startIndex = r.startHoleIndex ?? 0;
-  let playOrder = Array.from({length:18}, (_,i)=>(startIndex+i)%18);
+  let playOrder = FortisGameModes.playingOrder(r);
   let prevRanks = r.initialRanks.map((rank,i)=>({i,rank}));
 
   for(let orderIndex=0; orderIndex<18; orderIndex++){
@@ -2574,6 +2574,15 @@ function changePutts(h,i,delta){
   renderScore();
 }
 
+function selectPlayingHole(h){
+ const order=FortisGameModes.playingOrder(round);
+ const completed=order.filter(i=>round.scores[i].every(v=>v!==''));
+ if(!completed.includes(h)&&order[completed.length]!==h){
+  if(!confirm('跳洞至第 '+(h+1)+' 洞？後續配對將依實際打球順序計算。'))return;
+  round.playingOrder=completed.concat(h,order.filter(i=>!completed.includes(i)&&i!==h));
+ }
+ roundHole=h;saveActiveRound();syncLiveRound();renderScore();
+}
 function confirmHoleScores(){
   if(round.vegasFortisRoundId){alert('總桿與個人對戰已儲存，請再次按儲存以完成玩法紀錄。');return;}
   if(round.tournament?.locked){alert('賽事已結算並鎖定。');return;}
@@ -2614,7 +2623,8 @@ saveActiveRound();
 syncLiveRound();
 
 const advanceHole=()=>{
-  roundHole = (roundHole + 1) % 18;
+  const order=FortisGameModes.playingOrder(round);
+  roundHole = order.find(h=>round.scores[h].some(v=>v==='')) ?? roundHole;
   saveActiveRound();
   syncLiveRound();
   scoreAnimationPlaying=false;
@@ -2641,12 +2651,12 @@ for(let i=0;i<18;i++){
         ${i===roundHole ? 'background:#38a169;font-size:18px;' : ''}
         ${played && i!==roundHole ? 'background:#1f2f48;' : ''}
       "
-      onclick="roundHole=${i};renderScore()">
+      onclick="selectPlayingHole(${i})">
       ${i+1}
     </button>`;
 }
 
-holeNav += '</div></div>';
+holeNav += '</div><p class="small">打球順序：'+FortisGameModes.playingOrder(round).map(h=>h+1).join(' → ')+'</p></div>';
 
   let courseRec = db.courses.find(c => c.course_name === round.courseName);
 
@@ -2773,8 +2783,8 @@ let row = c.rows[roundHole];
 html+=`
   </div>
   <div class="grid" style="margin-top:10px">
-    <button class="btn2" onclick="roundHole=Math.max(0,roundHole-1);renderScore()">← 上一洞</button>
-    <button class="btn2" onclick="roundHole=Math.min(17,roundHole+1);renderScore()">下一洞 →</button>
+    <button class="btn2" onclick="selectPlayingHole(Math.max(0,roundHole-1))">← 上一洞</button>
+    <button class="btn2" onclick="selectPlayingHole(Math.min(17,roundHole+1))">下一洞 →</button>
   </div>`;
 
 if(round.players.length > 2 && row){
@@ -2869,7 +2879,7 @@ function buildUnluckyTrend(r){
   if(r.scores?.length!==18||r.scores.some(row=>row.length!==r.players.length||row.some(v=>v===''||v==null||!Number.isFinite(+v)||+v<=0)))return null;
   const result=calcFortis(r),lowest=Math.min(...result.totals);
   if(lowest===0&&result.totals.every(v=>v===0))return {tied:true,series:[]};
-  const order=Array.from({length:18},(_,i)=>((r.startHoleIndex||0)+i)%18);
+  const order=FortisGameModes.playingOrder(r);
   const series=r.players.map((name,i)=>({name,i})).filter(p=>result.totals[p.i]===lowest).map(p=>{
     let total=0;const points=[{step:0,hole:null,value:0}];
     order.forEach((h,k)=>{const row=result.rows[h],diff=row.t1-row.t2;
@@ -2955,7 +2965,7 @@ if(lastPlayedHole<0){alert('No scores entered yet.');return;}
 if(round.tournament){try{await flushTournamentSync();}catch(e){throw Error(FortisTournament.errorMessage(e));}}
 const completedRound=JSON.parse(JSON.stringify(round));
 const priorScores=[...db.scores];
-let persistedCourseData=round.course.map(h=>({...h,larryMode:round.larryMode===true,...(round.selectedGames||round.separateGame||['highLowTotal','highLow'].includes(round.gameMode)?{gameMode:round.gameMode,separateGame:round.separateGame===true,vegasDraw:round.vegasDraw,vegasPairingMethod:round.vegasPairingMethod,...(round.selectedGames?{selectedGames:round.selectedGames}:{})}:{} )}));
+let persistedCourseData=round.course.map(h=>({...h,...(round.playingOrder?{playingOrder:round.playingOrder}:{}),larryMode:round.larryMode===true,...(round.selectedGames||round.separateGame||['highLowTotal','highLow'].includes(round.gameMode)?{gameMode:round.gameMode,separateGame:round.separateGame===true,vegasDraw:round.vegasDraw,vegasPairingMethod:round.vegasPairingMethod,...(round.selectedGames?{selectedGames:round.selectedGames}:{})}:{} )}));
 let round_id=round.vegasFortisRoundId||null;
 if(!round_id){
 let rr=await sb('fortis_rounds',{method:'POST',body:JSON.stringify({round_name:round.note,course_name:round.courseName,course_combo:round.combo,played_at:new Date().toISOString(),season_id:activeSeason?.id||null,players:round.players,initial_ranks:round.initialRanks,matchups:round.matchups,course_data:persistedCourseData,start_hole_index:round.startHoleIndex||0})});
@@ -5429,7 +5439,7 @@ function renderCrossScore(){
   html+=`<label for="crossScore${i}">${esc(round.players[i])} · 總桿 ${round.scores.reduce((sum,row)=>sum+(Number.isInteger(row[i])?row[i]:0),0)}</label><input id="crossScore${i}" type="number" min="1" max="999" step="1" value="${val===''?'':val}" onchange="setCrossScore(${h},${i},this.value)">`;
  }
  html+='</div><div class="card">';
- for(let i=0;i<18;i++)html+=`<button class="btn2" style="width:auto" onclick="roundHole=${i};renderScore()">${i+1}</button>`;
+ for(let i=0;i<18;i++)html+=`<button class="btn2" style="width:auto" onclick="selectPlayingHole(${i})">${i+1}</button>`;
  html+='</div>';document.getElementById('scoreContent').innerHTML=html;mountTournamentPanel();
 }
 function setCrossScore(h,i,value){
