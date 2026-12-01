@@ -10,7 +10,7 @@
   
 <script src="/scripts/weather.js?v=2026.11.15.04"></script><link rel="stylesheet" href="/styles/weather.css?v=2026.11.15.02">
 <script src="/scripts/personal-round-amounts.js?v=2026.11.01.07"></script><link rel="stylesheet" href="/styles/personal-round-amounts.css?v=2026.11.01.07">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/game-modes.js?v=2026.12.01.01"></script><script src="/scripts/high-low.js?v=2026.12.01.01"></script><script src="/scripts/high-low-ui.js?v=2026.11.27.05"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.01.01"></script><script src="/scripts/high-low.js?v=2026.12.01.01"></script><script src="/scripts/high-low-ui.js?v=2026.11.27.05"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -1170,10 +1170,11 @@ async function loadPaged(path){
 
   return all;
 }
+const fortisIncrementalSync=FortisIncrementalSync.create();
 async function loadAll(){
 document.getElementById('dbStatus').innerHTML='<span class="small">正在載入雲端資料…</span>';
 if(document.getElementById('summaryContent'))document.getElementById('summaryContent').innerHTML='<div class="card loading-box">正在載入統計資料…</div>';
-try{db.courses=await loadPaged('courses?select=*&order=id'); db.holes = await loadPaged('holes?select=*&order=course_id,hole_number');db.course_combos=await loadPaged('course_combos?select=*&order=id'); db.matchups=await sb('matchups?select=*&order=id'); db.players=await sb('players?select=*&order=name').catch(()=>[]); db.rounds=await sb('fortis_rounds?select=*&order=id.desc&limit=30').catch(()=>[]); roundLibraryTotal=await fetchRoundLibraryTotal().catch(()=>db.rounds.length); db.scores=await loadPaged('hole_scores?select=*&order=round_id.desc,hole_number').catch(()=>[]); db.history=await sb('matchup_history?select=*&order=id.desc&limit=200').catch(()=>[]);
+try{const synced=await fortisIncrementalSync.load(currentUser?.id||'',sb,loadPaged);db.courses=synced.courses;db.holes=synced.holes;db.course_combos=synced.course_combos; db.matchups=await sb('matchups?select=*&order=id'); db.players=await sb('players?select=*&order=name').catch(()=>[]); db.rounds=await sb('fortis_rounds?select=*&order=id.desc&limit=30').catch(()=>[]); roundLibraryTotal=await fetchRoundLibraryTotal().catch(()=>db.rounds.length); db.scores=synced.hole_scores; db.history=await sb('matchup_history?select=*&order=id.desc&limit=200').catch(()=>[]);
 
 try{
   db.seasons=await sb('seasons?select=*&order=id');
