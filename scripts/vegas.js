@@ -8,8 +8,8 @@ function drawOrder(draw){
 function pairing(r,h){
  let order=drawOrder(r.vegasDraw);
  if(r.players.length!==4)throw Error('Vegas 需要四位球員。');
- // Hole indices are fixed, even when navigation jumps to a later hole.
- for(let prev=0;prev<h;prev++){
+ const holes=r.playingOrder?root.FortisGameModes.playingOrder(r):Array.from({length:18},(_,i)=>i);
+ for(const prev of holes.slice(0,holes.indexOf(h))){
   if(order.some(i=>!Number.isInteger(r.scores[prev]?.[i])||r.scores[prev][i]<1))return null;
   const prior=new Map(order.map((i,p)=>[i,p]));
   order.sort((a,b)=>r.scores[prev][a]-r.scores[prev][b]||prior.get(a)-prior.get(b));
