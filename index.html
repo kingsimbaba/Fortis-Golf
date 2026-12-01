@@ -4545,7 +4545,7 @@ async function adminUpdateUser(id){
       }
       if(!db.players.some(p=>p.name===display_name)&&!confirm('此帳號尚未對應正式球員，儲存後管理中心將提醒。是否繼續？'))return;
     }
-    let r=await fetch('/api/update-user',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,display_name,role,active})});
+    let r=await fetch('/api/update-user',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${currentSession?.access_token||''}`},body:JSON.stringify({id,display_name,role,active})});
     let data=await r.json();
     if(!r.ok) throw new Error(JSON.stringify(data));
     // Keep the public profile mapping synchronized even when the server endpoint
