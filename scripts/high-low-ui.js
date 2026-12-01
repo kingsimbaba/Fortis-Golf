@@ -58,11 +58,13 @@ function render(){
  <button onclick="FortisHighLowUI.next()">${p===17?'查看完成結果':'確認本洞並前往下一洞'}</button><p class="small">空白不會自動補標準桿；完成四人桿數後再前往下一洞。</p></div><div class="card"><h3>選擇球洞</h3><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${holes.map(i=>`<button class="btn2" style="${i===h?'outline:2px solid #38a169;':''}" onclick="roundHole=${i};saveActiveRound();renderScore()">${i+1}${r.scores[i].every(Number.isInteger)?' ✓':''}</button>`).join('')}</div></div>`;
 }
 function adjust(h,i,delta){
+ if(typeof requireRoundEditor==='function'&&!requireRoundEditor())return;
  if(roundActionPending||!round)return;
  if(round.vegasFortisRoundId){alert('總桿與個人對戰已儲存，請再次按儲存以完成玩法紀錄。');return;}
  const current=round.scores[h][i];round.scores[h][i]=Math.max(1,Math.min(999,(current===''?round.course[h].par:current)+delta));saveActiveRound();if(typeof syncLiveRound==='function')syncLiveRound();render();
 }
 function score(h,i,input){
+ if(typeof requireRoundEditor==='function'&&!requireRoundEditor())return;
  if(roundActionPending||!round)return;
  if(round.vegasFortisRoundId){input.value=round.scores[h][i];alert('總桿與個人對戰已儲存，請再次按儲存以完成玩法紀錄。');return;}
  const v=input.value===''?'':Number(input.value);
@@ -71,6 +73,7 @@ function score(h,i,input){
 }
 function inputsValid(){return [...document.querySelectorAll('[data-high-low-score]')].every(e=>e.reportValidity());}
 async function next(){
+ if(typeof requireRoundEditor==='function'&&!requireRoundEditor())return;
  if(roundActionPending||!round||scoreAnimationPlaying)return;
  if(round.vegasFortisRoundId){alert('總桿與個人對戰已儲存，請再次按儲存以完成玩法紀錄。');return;}
  if(round.tournament?.locked){alert('賽事已結算並鎖定。');return;}
