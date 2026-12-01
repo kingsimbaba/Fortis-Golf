@@ -4542,11 +4542,24 @@ async function historicalGenerateScorecardPdf(roundId,mode){
     else{out.doc.save(out.name);alert('此裝置無法直接分享 PDF，已改為下載。');}
   }catch(e){if(e?.name!=='AbortError')alert('PDF failed: '+e.message);}
 }
+async function adminApiFetch(path,opts={}){
+  if(!authClient) throw new Error('請先登入。');
+  const {data,error}=await authClient.auth.getSession();
+  if(error||!data?.session?.access_token) throw new Error('登入已失效，請重新登入。');
+  const send=session=>fetch(path,{...opts,cache:'no-store',headers:{...(opts.headers||{}),Authorization:`Bearer ${session.access_token}`}});
+  let response=await send(data.session);
+  if(response.status===401){
+    const refreshed=await authClient.auth.refreshSession();
+    if(refreshed.error||!refreshed.data?.session?.access_token) throw new Error('登入已失效，請重新登入。');
+    response=await send(refreshed.data.session);
+  }
+  return response;
+}
 async function loadAdminUsers(){
   const box=document.getElementById('adminUsers');
   if(!box)return;
   try{
-    let r=await fetch('/api/users');
+    let r=await adminApiFetch('/api/users');
     let users=await r.json();
     if(!r.ok) throw new Error(JSON.stringify(users));
     let html='<div class="scroll"><table><tr><th>電子郵件</th><th>對應球員</th><th>權限</th><th>啟用</th><th>操作</th></tr>';
@@ -4580,7 +4593,7 @@ async function adminUpdateUser(id){
       }
       if(!db.players.some(p=>p.name===display_name)&&!confirm('此帳號尚未對應正式球員，儲存後管理中心將提醒。是否繼續？'))return;
     }
-    let r=await fetch('/api/update-user',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${currentSession?.access_token||''}`},body:JSON.stringify({id,display_name,role,active})});
+    let r=await adminApiFetch('/api/update-user',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,display_name,role,active})});
     let data=await r.json();
     if(!r.ok) throw new Error(JSON.stringify(data));
     // Keep the public profile mapping synchronized even when the server endpoint
