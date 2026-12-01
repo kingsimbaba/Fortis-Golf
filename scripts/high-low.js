@@ -15,7 +15,7 @@ function validate(r){
  if(!Number.isInteger(r.startHoleIndex??0)||(r.startHoleIndex??0)<0||(r.startHoleIndex??0)>17)throw Error('開始洞號須為 1–18。');
 }
 function bonus(score,par){const d=score-par;return d<=-3?5:d===-2?3:d===-1?1:0;}
-function playOrder(r){return Array.from({length:18},(_,i)=>((r.startHoleIndex||0)+i)%18);}
+function playOrder(r){return root.FortisGameModes.playingOrder(r);}
 function pairing(r,h){
  validate(r);const holes=playOrder(r),position=holes.indexOf(h);
  if(position<0)return null;
