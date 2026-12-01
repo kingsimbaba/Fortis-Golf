@@ -10,7 +10,7 @@
   
 <script src="/scripts/weather.js?v=2026.11.15.04"></script><link rel="stylesheet" href="/styles/weather.css?v=2026.11.15.02">
 <script src="/scripts/personal-round-amounts.js?v=2026.11.01.07"></script><link rel="stylesheet" href="/styles/personal-round-amounts.css?v=2026.11.01.07">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.01.01"></script><script src="/scripts/high-low.js?v=2026.12.01.01"></script><script src="/scripts/high-low-ui.js?v=2026.11.27.05"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/round-security.js?v=2026.12.01.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.01.01"></script><script src="/scripts/high-low.js?v=2026.12.01.01"></script><script src="/scripts/high-low-ui.js?v=2026.12.01.02"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -1956,8 +1956,16 @@ function getScoringDeviceId(){
 
 let roundActionPending=false;
 const pendingLiveSyncs=new Set();
+function requireRoundEditor(){
+ if(FortisRoundSecurity.canEdit(round,currentUser?.id,currentProfile?.role==='admin'))return true;
+ alert('此回合已鎖定，或您不是本回合記分員。');return false;
+}
 function syncLiveRound(){
   if(!round || roundActionPending) return Promise.resolve();
+  if(!requireRoundEditor())return Promise.resolve();
+  const secureUpload=FortisRoundSecurity.sync(sb,round);
+  pendingLiveSyncs.add(secureUpload);
+  secureUpload.then(()=>pendingLiveSyncs.delete(secureUpload),()=>{pendingLiveSyncs.delete(secureUpload);setProductionStatus('記分同步失敗，本機草稿仍保留，請重新同步。','bad');});
   if(round.tournament) queueTournamentSync();
   if(['vegas','crossGroup','solo','highLowTotal','highLow'].includes(round.gameMode)||round.tournament?.gameKind==='cross')return Promise.resolve();
   const request=writeLiveRound();
@@ -1997,6 +2005,7 @@ async function cancelLiveRound(){
     // Finish any earlier upload before closing, so it cannot reactivate this round.
     await Promise.allSettled([...pendingLiveSyncs]);
     if(!currentSession) throw new Error('請先登入，再取消即時回合。');
+    if(round.securityVersion===1)await sb('rpc/fortis_round_command',{method:'POST',body:JSON.stringify({action:'cancel',sid:round.id})});
     if(!['vegas','crossGroup','solo','highLowTotal','highLow'].includes(round.gameMode)){
     const closed=await sb(`live_rounds?id=eq.${encodeURIComponent(round.id)}`,{
       method:'PATCH',
@@ -2131,6 +2140,7 @@ function loadActiveRound(){
     if(!saved) return false;
     let data=JSON.parse(saved);
     if(!data.round) return false;
+    if(data.round.securityVersion===1&&data.round.recorderId!==currentUser?.id&&currentProfile?.role!=='admin')return false;
     round=data.round;
     round.larryMode=round.larryMode===true;
     if(!Array.isArray(round.putts)){
@@ -2157,7 +2167,8 @@ function clearActiveRound(){
 }
 function validFortisPlayerName(value){const name=String(value??'').normalize('NFKC').trim();return !!name&&!/^(?:球員|玩家|player|guest)\s*\d+$/i.test(name);}
 function requireFortisPlayerNames(names){if(!Array.isArray(names)||!names.length||names.some(n=>!validFortisPlayerName(n))){alert('請輸入每位球員的真實姓名或暱稱，不可使用預設球員名稱。');return false;}if(new Set(names.map(n=>n.normalize('NFKC').trim().toLowerCase())).size!==names.length){alert('同一回合的球員姓名不可重複。');return false;}return true;}
-function startRound(){
+async function startRound(){
+  const previousRound=round;
   if(!requireFortisPlayerNames(currentPlayers()))return;
   if(roundActionPending) return;
   if(!document.getElementById('matchupSetup').querySelector('.match')) renderMatchups();
@@ -2220,6 +2231,8 @@ let selected組合=
 round.startHoleIndex = startHoleIndex;
 roundHole = startHoleIndex;
 
+  roundActionPending=true;
+  try{round=await FortisRoundSecurity.start(sb,round);}catch(e){round=previousRound;alert('無法建立記分權限，請確認已登入及網路連線：'+e.message);return;}finally{roundActionPending=false;}
   saveRecentCourse(selectedCourseType, selected組合);
   saveActiveRound();
   syncLiveRound();
@@ -2550,6 +2563,7 @@ function playScoreAnimation(result){
   },6000);
 }
   function changeScore(h,i,delta){
+  if(!requireRoundEditor())return;
   if(round.vegasFortisRoundId){alert('總桿與個人對戰已儲存，請再次按儲存以完成玩法紀錄。');return;}
   if(round.tournament?.locked){alert('賽事已結算並鎖定。');return;}
   let current=round.scores[h][i];
@@ -2564,6 +2578,7 @@ function playScoreAnimation(result){
 }
 
 function changePutts(h,i,delta){
+  if(!requireRoundEditor())return;
   if(round.vegasFortisRoundId){alert('總桿與個人對戰已儲存，請再次按儲存以完成玩法紀錄。');return;}
   if(!Array.isArray(round.putts)){
     round.putts=Array.from({length:18},()=>Array(round.players.length).fill(2));
@@ -2576,6 +2591,7 @@ function changePutts(h,i,delta){
 }
 
 function selectPlayingHole(h){
+  if(!requireRoundEditor())return;
  const order=FortisGameModes.playingOrder(round);
  const completed=order.filter(i=>round.scores[i].every(v=>v!==''));
  if(!completed.includes(h)&&order[completed.length]!==h){
@@ -2585,6 +2601,7 @@ function selectPlayingHole(h){
  roundHole=h;saveActiveRound();syncLiveRound();renderScore();
 }
 function confirmHoleScores(){
+  if(!requireRoundEditor())return;
   if(round.vegasFortisRoundId){alert('總桿與個人對戰已儲存，請再次按儲存以完成玩法紀錄。');return;}
   if(round.tournament?.locked){alert('賽事已結算並鎖定。');return;}
     if(scoreAnimationPlaying) return;
@@ -2640,7 +2657,7 @@ function renderScore(){
   if(round?.gameMode==='crossGroup'){renderCrossScore();return;}
   let c=calcFortis(round), h=round.course[roundHole];
 
-  let holeNav='<div class="card score-hole-picker"><h2>選擇球洞</h2><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">';
+  let holeNav='<div class="card score-hole-picker"><p class="small">本回合由建立者記分；完成並儲存整場後鎖定。</p><h2>選擇球洞</h2><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">';
 
 for(let i=0;i<18;i++){
   let played = round.scores[i].some(x=>x !== '');
@@ -2954,12 +2971,15 @@ async function shareRoundAchievements(){
   try{if(navigator.share)await navigator.share({title:'地獄倒霉鬼 回合獎項',text});else{await navigator.clipboard.writeText(text);alert('獎項內容已複製');}}catch(e){if(e.name!=='AbortError')alert('分享失敗：'+e.message)}
 }
 async function saveRound(){
+if(round&&!round.securitySavingComplete&&!requireRoundEditor())return;
 if(round&&!requireFortisPlayerNames(round.players))return;
 if(round?.gameMode==='crossGroup'){await saveCrossRound();return;}
 if(roundActionPending || !round) return;
 if(FortisGameModes.multiple(round)||['highLowTotal','highLow'].includes(round.gameMode)||(round.gameMode==='vegas'&&round.separateGame)){if(round.scores.some(row=>row.some(s=>!Number.isInteger(s)||s<1||s>999))){alert('請完成全部 18 洞，桿數不會自動補標準桿。');return;}}
 roundActionPending=true;
 try{
+await Promise.all([...pendingLiveSyncs]);
+if(!round.securitySavingComplete)await FortisRoundSecurity.sync(sb,round);
 let activeSeason=db.seasons.find(s=>s.active===true || s.active==='true' || s.active==='TRUE');
 let lastPlayedHole=-1;for(let h=0;h<18;h++)if(round.scores[h].some(x=>x!==''))lastPlayedHole=h;
 if(lastPlayedHole<0){alert('No scores entered yet.');return;}
@@ -2969,7 +2989,7 @@ const priorScores=[...db.scores];
 let persistedCourseData=round.course.map(h=>({...h,...(round.playingOrder?{playingOrder:round.playingOrder}:{}),larryMode:round.larryMode===true,...(round.selectedGames||round.separateGame||['highLowTotal','highLow'].includes(round.gameMode)?{gameMode:round.gameMode,separateGame:round.separateGame===true,vegasDraw:round.vegasDraw,vegasPairingMethod:round.vegasPairingMethod,...(round.selectedGames?{selectedGames:round.selectedGames}:{})}:{} )}));
 let round_id=round.vegasFortisRoundId||null;
 if(!round_id){
-let rr=await sb('fortis_rounds',{method:'POST',body:JSON.stringify({round_name:round.note,course_name:round.courseName,course_combo:round.combo,played_at:new Date().toISOString(),season_id:activeSeason?.id||null,players:round.players,initial_ranks:round.initialRanks,matchups:round.matchups,course_data:persistedCourseData,start_hole_index:round.startHoleIndex||0})});
+let rr=await sb('fortis_rounds',{method:'POST',body:JSON.stringify({...(round.securityVersion===1?{security_session_id:round.id}:{}),round_name:round.note,course_name:round.courseName,course_combo:round.combo,played_at:new Date().toISOString(),season_id:activeSeason?.id||null,players:round.players,initial_ranks:round.initialRanks,matchups:round.matchups,course_data:persistedCourseData,start_hole_index:round.startHoleIndex||0})});
 round_id=rr[0].id;let scores=[];
 for(let h=0;h<=lastPlayedHole;h++)for(let i=0;i<round.players.length;i++){
  if(round.players.length===1&&round.scores[h][i]==='')continue;
@@ -2980,7 +3000,7 @@ for(let h=0;h<=lastPlayedHole;h++)for(let i=0;i<round.players.length;i++){
 }
 if(scores.length)await sb('hole_scores',{method:'POST',body:JSON.stringify(scores)});
 for(const r of calcIndividual(round)){if(r.skipped)continue;let n=nextGive(r);if(r.id)await sb(`matchups?id=eq.${r.id}`,{method:'PATCH',body:JSON.stringify({giver:n.giver,receiver:n.receiver,holes_given:n.strokes,updated_at:new Date().toISOString()})});else await sb('matchups',{method:'POST',body:JSON.stringify({giver:n.giver,receiver:n.receiver,holes_given:n.strokes})});let giverResult=r.giver===r.a?r.totalResult:-r.totalResult;await sb('matchup_history',{method:'POST',body:JSON.stringify({giver:r.giver,receiver:r.receiver,before_holes:r.strokes,after_holes:n.strokes,result_holes:giverResult,course:round.courseName+(round.combo?' '+round.combo:'')})});}
-if(FortisGameModes.selected(round).some(m=>['vegas','highLowTotal','highLow'].includes(m))){round.vegasFortisRoundId=round_id;saveActiveRound();}
+if(round.securityVersion===1||FortisGameModes.selected(round).some(m=>['vegas','highLowTotal','highLow'].includes(m))){round.vegasFortisRoundId=round_id;saveActiveRound();}
 }
 if(FortisGameModes.has(round,'vegas')&&!round.vegasSnapshotSaved){
   await sb('golf_vegas_rounds?on_conflict=owner_id,id',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},body:JSON.stringify({id:`fortis:${round_id}`,owner_id:currentUser.id,round_data:{...(completedRound.selectedGames?FortisGameModes.forMode(completedRound,'vegas'):completedRound),fortisRoundId:round_id}})});
@@ -2993,6 +3013,8 @@ for(const mode of FortisGameModes.selected(round).filter(m=>['highLowTotal','hig
   await sb('golf_high_low_rounds?on_conflict=owner_id,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify({id:round.gameSnapshotIds[mode],owner_id:currentUser.id,game_kind:mode,round_data:{...FortisGameModes.forMode(completedRound,mode),fortisRoundId:round_id}})});
   round.gameSnapshotsSaved[mode]=true;saveActiveRound();
 }
+if(round.securityVersion===1){round.securitySavingComplete=true;saveActiveRound();}
+await FortisRoundSecurity.finish(sb,round);
 const achievements={...buildRoundAchievements(completedRound,priorScores),roundId:round_id};localRounds.push(round);await endActiveScoringSession();await loadAll();clearActiveRound();round=null;renderSummary();showPage('summary');const peoriaStarted=!FortisGameModes.multiple(completedRound)&&!(['highLowTotal','highLow'].includes(completedRound.gameMode)||completedRound.separateGame)&&completedRound.players.length>1&&typeof FortisPeoriaUI!=='undefined'&&FortisPeoriaUI.afterSave(completedRound,round_id);if(!peoriaStarted)setTimeout(()=>showRoundAchievements(achievements),120);
 }catch(e){alert('Save failed: '+e.message)}finally{roundActionPending=false;}}
 function renderHeadToHead(){
@@ -4073,6 +4095,7 @@ function renderRoundHistory(){
         <button class="btn2" onclick="historicalGenerateScorecardPdf('${r.id}','share')">📤 分享</button>
         <button class="btn2" onclick="replayRound('${r.id}')">▶ 回播</button>
         <button class="btn2" onclick="openPersonalRoundAmounts('${r.id}')">個人收支</button>
+        ${r.security_session_id&&currentProfile?.role==='admin'?`<button class="btn2" onclick="adminRoundSecurity('${r.security_session_id}')">記分權限與紀錄</button>`:''}
       </div>
     </div>`;
   });
@@ -4081,6 +4104,17 @@ function renderRoundHistory(){
     html+=`<button class="btn2" style="margin-top:12px" onclick="loadMoreRoundLibrary()">▼ 再載入 10 場</button>`;
   }
   return html+'</div>';
+}
+async function adminRoundSecurity(sid,action='inspect'){
+ if(currentProfile?.role!=='admin')return;
+ if(action==='reopen'&&!confirm('重新開放此回合的記分權限？此操作會留下管理紀錄。'))return;
+ try{
+  const state=await sb('rpc/fortis_round_command',{method:'POST',body:JSON.stringify({action,sid})});
+  document.getElementById('roundSecurityOverlay')?.remove();
+  const el=document.createElement('div');el.id='roundSecurityOverlay';el.className='achievement-overlay';
+  el.innerHTML=`<div class="achievement-panel"><h2>記分權限</h2><p>${state.status==='finished'?'整場已儲存並鎖定':state.status==='draft'?'建立者與管理員可編輯':'已取消'}</p><p class="small">記分員帳號：${adminEscapeHtml(state.creator_id)}</p>${state.status==='finished'?`<button onclick="adminRoundSecurity('${sid}','reopen')">管理員重新開放</button>`:state.status==='draft'?`<button onclick="adminRoundSecurity('${sid}','finish')">鎖定已儲存回合</button>`:''}<h3>最近變更紀錄</h3><pre style="max-height:45vh;overflow:auto;white-space:pre-wrap;text-align:left">${adminEscapeHtml(JSON.stringify(state.audit,null,2))}</pre><button class="btn2" onclick="document.getElementById('roundSecurityOverlay').remove()">關閉</button></div>`;
+  document.body.appendChild(el);
+ }catch(e){alert('權限操作失敗：'+e.message);}
 }
 function renderMatchupHistory(){let html='<div class="card"><h2>近期讓桿紀錄</h2><div class="scroll"><table><tr><th>日期</th><th>對戰</th><th>戰前</th><th>結果</th><th>戰後</th><th>球場</th></tr>'; db.history.slice(0,50).forEach(h=>{let r=+h.result_holes||0, res=r>0?`${h.giver} +${r}`:r<0?`${h.receiver} +${Math.abs(r)}`:'Tie'; html+=`<tr><td>${(h.played_at||'').slice(0,10)}</td><td>${h.giver} vs ${h.receiver}</td><td>${h.before_holes}</td><td>${res}</td><td>${h.after_holes}</td><td>${h.course||''}</td></tr>`}); return html+'</table></div></div>'}
 
