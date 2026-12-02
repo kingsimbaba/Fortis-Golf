@@ -1,4 +1,4 @@
-const CACHE = 'fortis-golf-2026-12-02-round-history-search';
+const CACHE = 'fortis-golf-2026-12-02-round-history-year';
 
 const ASSETS = [
   '/index.html',
