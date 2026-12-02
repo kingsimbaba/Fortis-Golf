@@ -1,4 +1,4 @@
-const CACHE = 'fortis-golf-2026-12-02-admin-system-second';
+const CACHE = 'fortis-golf-2026-12-02-round-history-search';
 
 const ASSETS = [
   '/index.html',
