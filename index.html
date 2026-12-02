@@ -560,6 +560,10 @@ th{color:var(--muted)}
 @media(max-width:760px){.admin-dashboard{grid-template-columns:repeat(2,1fr)}.admin-shortcuts{grid-template-columns:repeat(2,1fr)}.admin-health{align-items:flex-start;flex-wrap:wrap}.admin-health-actions{width:100%}.admin-health-actions button{flex:1}.admin-issue{grid-template-columns:30px 1fr}.admin-issue button{grid-column:2}}
 .unlucky-trend{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);text-align:left;color:var(--text,#e5e7eb)}
 .unlucky-trend h3{font-size:14px;margin:0 0 5px}.unlucky-trend svg{display:block;width:100%;max-width:450px;margin:4px auto;height:auto;max-height:174px;overflow:visible}.unlucky-trend svg text{fill:currentColor;font:10px sans-serif}.unlucky-legend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12px;font-weight:700}
+
+#admin details.admin-panel>summary,#adminAdvancedTools>summary{cursor:pointer;font-size:1.05rem;font-weight:600;min-height:44px;line-height:44px;}
+#admin details.admin-panel[open]>summary{margin-bottom:12px;}
+#admin details.admin-panel>.card{box-shadow:none;margin:12px 0;}
 </style>
 <link rel="stylesheet" href="styles/fortis-design.css?v=2026.10.03.02">
 </head><body>
@@ -618,7 +622,7 @@ th{color:var(--muted)}
 </label><p class="small">勾選按照球場 Handicap 時，依球場差點順序讓桿；否則 Par 3 最後讓。取消第一個勾選則關閉個人對戰。</p><div id="matchupSetup" class="small">請先輸入球員，然後點選載入個人對戰。</div></div></section>
 <section id="scorePage" class="page hidden"><div id="scoreContent"></div></section><section id="liveViewer" class="page hidden">
   <div id="liveViewerContent"></div>
-</section><section id="costs" class="page hidden"><div id="personalCostsContent"></div></section><section id="summary" class="page hidden"><div id="summaryContent"></div></section><section id="data" class="page hidden"><div class="card"><h2>資料庫</h2><button class="btn2" onclick="forceFullSync(this)">重新同步資料</button><div id="dataView" class="small" style="margin-top:10px"></div></div></section><section id="admin" class="page hidden"><div id="adminContent"></div><div id="coursePhotosAdmin" class="card"></div></section></div>
+</section><section id="costs" class="page hidden"><div id="personalCostsContent"></div></section><section id="summary" class="page hidden"><div id="summaryContent"></div></section><section id="data" class="page hidden"><div class="card"><h2>資料庫</h2><button class="btn2" onclick="forceFullSync(this)">重新同步資料</button><div id="dataView" class="small" style="margin-top:10px"></div></div></section><section id="admin" class="page hidden"><div id="adminContent"></div><details class="card admin-panel"><summary>球場照片</summary><div id="coursePhotosAdmin" class="card"></div></details></section></div>
 <input id="fortisRestoreFile" type="file" accept="application/json,.json" class="hidden" onchange="restoreFortisBackup(event)">
 <div class="nav hidden">
   <button id="navHome" class="active" onclick="showPage('home')">🏠<br>首頁</button>
@@ -649,7 +653,7 @@ function courseAdminName(c){
   if(!c) return '';
   return [c.display_name_zh,c.display_name_ja,c.display_name].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' / ')||c.course_name;
 }
-const APP_BUILD_VERSION='2026.12.02.03';
+const APP_BUILD_VERSION='2026.12.02.04';
 const errorMonitor=FortisErrorMonitor.create({version:APP_BUILD_VERSION,ready:()=>!!currentSession?.access_token,send:event=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);return sb('rpc/fortis_monitor_record',{method:'POST',body:JSON.stringify(event),signal:controller.signal}).finally(()=>clearTimeout(timer));}});
 let fortisUpdateReloading=false;
 
@@ -4161,11 +4165,13 @@ function renderAdmin(){
     return;
   }
   document.getElementById('adminContent').innerHTML=`
-  <div class="card"><div class="summary-card-title"><h2>🛠️ 管理中心</h2><span class="premium-badge">Mission Control</span></div><div id="adminDashboard"></div></div>
-  <div class="card"><div class="summary-card-title"><h2>🟢 目前正在計分</h2><button class="btn2" style="width:auto;min-height:38px;padding:8px 12px" onclick="loadActiveScorers()">重新整理</button></div><div id="activeScorers"><div class="active-scorer-empty">正在檢查…</div></div><p class="small">最近 90 秒內仍在回報的計分裝置會顯示於此。有人計分時，系統會阻止重設所有成績。</p></div>
-  <div class="card"><h2>帳號與球員對應</h2><button class="btn2" onclick="loadAdminUsers()">重新載入帳號</button><div id="adminUsers" class="small" style="margin-top:10px">正在載入帳號…</div><p class="small">每個登入帳號必須對應一位球員。首頁與個人統計只會顯示該帳號所對應的球員資料。</p></div>
+  <div class="card"><div class="summary-card-title"><h2>🛠️ 管理中心</h2><span class="premium-badge">管理總覽</span></div><div class="admin-shortcuts"><button class="btn2" onclick="toggleAdminSections(false)">全部收合</button><button class="btn2" onclick="toggleAdminSections(true)">全部展開</button></div><div id="adminDashboard"></div></div>
+  <details class="card admin-panel"><summary>目前正在計分</summary>  <div class="card"><div class="summary-card-title"><h2>🟢 目前正在計分</h2><button class="btn2" style="width:auto;min-height:38px;padding:8px 12px" onclick="loadActiveScorers()">重新整理</button></div><div id="activeScorers"><div class="active-scorer-empty">正在檢查…</div></div><p class="small">最近 90 秒內仍在回報的計分裝置會顯示於此。有人計分時，系統會阻止重設所有成績。</p></div>
+</details>
+  <details class="card admin-panel"><summary>球員與帳號</summary>  <div class="card"><h2>帳號與球員對應</h2><button class="btn2" onclick="loadAdminUsers()">重新載入帳號</button><div id="adminUsers" class="small" style="margin-top:10px">正在載入帳號…</div><p class="small">每個登入帳號必須對應一位球員。首頁與個人統計只會顯示該帳號所對應的球員資料。</p></div>
   <div id="adminPlayerWarnings"></div>
   <div class="card"><h2>Add Player</h2><div class="grid"><div><label>球員 Name</label><input id="admPlayer" placeholder="Ralf"></div><div><label>&nbsp;</label><button onclick="adminAddPlayer()">Add Player</button></div></div></div>
+<div class="card"><h2>Current Players</h2><div class="scroll"><table><tr><th>Name</th><th>Active</th></tr>${db.players.map(p=>`<tr><td>${p.name}</td><td>${p.active}</td></tr>`).join('')}</table></div></div></details>
   <details class="card" id="adminAdvancedTools"><summary style="cursor:pointer;font-weight:600;padding:8px 0">進階管理（新增球場與讓桿）</summary>
   <div class="card">
     <h2>🏌️ 球場管理 — 新增球場</h2>
@@ -4220,7 +4226,7 @@ function renderAdmin(){
   </div>
   <div class="card"><h2>Add / Update Matchup Handicap</h2><div class="grid"><div><label>Giver</label><input id="admGiver" placeholder="Paul"></div><div><label>Receiver</label><input id="admReceiver" placeholder="Davie"></div><div><label>Holes Given</label><input id="admHoles" type="number" value="0"></div><div><label>&nbsp;</label><button onclick="adminSaveMatchup()">Save Matchup</button></div></div></div>
   </details>
-  <div class="card">
+  <details class="card admin-panel"><summary>球場管理</summary>  <div class="card">
     <h2>⛳ Course Manager</h2>
     <div class="grid">
       <div>
@@ -4234,7 +4240,8 @@ function renderAdmin(){
     </div>
     <div id="admCourseManagerBody" style="margin-top:12px"></div>
   </div>
-  <div class="card"><h2>Current Players</h2><div class="scroll"><table><tr><th>Name</th><th>Active</th></tr>${db.players.map(p=>`<tr><td>${p.name}</td><td>${p.active}</td></tr>`).join('')}</table></div></div><div class="card"><h2>Current Matchups</h2><div class="scroll"><table><tr><th>Giver</th><th>Receiver</th><th>Holes</th></tr>${db.matchups.map(m=>`<tr><td>${m.giver}</td><td>${m.receiver}</td><td>${m.holes_given}</td></tr>`).join('')}</table></div></div>`;
+</details>
+  <details class="card admin-panel"><summary>目前讓桿列表</summary>  <div class="card"><h2>Current Matchups</h2><div class="scroll"><table><tr><th>Giver</th><th>Receiver</th><th>Holes</th></tr>${db.matchups.map(m=>`<tr><td>${m.giver}</td><td>${m.receiver}</td><td>${m.holes_given}</td></tr>`).join('')}</table></div></div></details>`;
   renderAdminDashboard();
   void refreshPlayerWarnings("adminPlayerWarnings");
   loadActiveScorers();
@@ -4327,7 +4334,8 @@ function renderAdminHealthIssues(report){
   return `<div class="admin-issues">${report.issues.map(x=>`<div class="admin-issue"><div class="admin-issue-icon">${x.icon}</div><div><b>${adminEscapeHtml(x.title)}</b><div class="small">${adminEscapeHtml(x.detail||'')}</div></div>${x.courseId?`<button class="btn2" onclick="adminOpenHealthCourse('${x.courseId}')">修正</button>`:''}</div>`).join('')}</div>`;
 }
 function toggleAdminHealthDetails(){document.getElementById('adminHealthDetails')?.classList.toggle('hidden');}
-function adminScrollTo(id){const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'center'});}
+function toggleAdminSections(open){document.querySelectorAll('#admin details').forEach(el=>{el.open=open;});}
+function adminScrollTo(id){const el=document.getElementById(id);if(!el)return;for(let parent=el.parentElement;parent;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;el.scrollIntoView({behavior:'smooth',block:'center'});}
 function adminOpenHealthCourse(courseId){
   const sel=document.getElementById('admManageCourse');if(!sel)return;
   sel.value=String(courseId);adminLoadCourseManager();adminScrollTo('admManageCourse');
@@ -4757,11 +4765,11 @@ function renderProductionInfrastructureCard(){
   const root=document.getElementById('adminContent');
   if(!root || document.getElementById('productionInfrastructureCard')) return;
 
-  const card=document.createElement('div');
+  const card=document.createElement('details');
   card.id='productionInfrastructureCard';
-  card.className='card';
+  card.className='card admin-panel';
   card.innerHTML=`
-    <h2>系統狀態與備份</h2><section><h3>近期錯誤紀錄</h3><button class="btn2" onclick="loadErrorMonitor()">重新整理錯誤紀錄</button><div id="errorMonitorList" class="small">尚未載入</div></section>
+    <summary>系統狀態、備份與錯誤紀錄</summary><h2>系統狀態與備份</h2><section><h3>近期錯誤紀錄</h3><button class="btn2" onclick="loadErrorMonitor()">重新整理錯誤紀錄</button><div id="errorMonitorList" class="small">尚未載入</div></section>
 
     <div class="admin-dashboard">
       <div class="admin-metric">
@@ -4803,7 +4811,7 @@ function renderProductionInfrastructureCard(){
       備份包含球場、球局、成績、球員、帳號對應及記分權限紀錄；不包含登入密碼、私人收支與上傳照片。驗證不會覆寫正式資料。
     </div>
   `;
-  root.prepend(card);
+  root.append(card);
   void loadErrorMonitor();
 
   updateLastSyncStatus();
