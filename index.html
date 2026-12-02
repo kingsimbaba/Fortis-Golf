@@ -4752,6 +4752,7 @@ async function adminAddCourse(){
     if(manageSelect && created?.[0]?.id){
       manageSelect.value=String(created[0].id);
       adminLoadCourseManager();
+      adminScrollTo('admManageCourse');
     }
 
     alert(`球場已建立：${display_name_zh||display_name_ja||display_name}（${course_name}）\n請在 Course Manager 填入 ${holeCount} 洞資料後按 Save Course & All Holes。`);
