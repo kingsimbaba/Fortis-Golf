@@ -1,0 +1,9 @@
+# Error monitoring
+
+The browser reports a fixed category (login_failed, session_expired, save_unconfirmed, sync_failed or runtime_error), numeric HTTP status, numeric-dot application version and occurrence time. It never sends exception text, stack traces, URLs, query strings, request bodies, names, email addresses, passwords or tokens as event data. The authenticated transport uses the normal session token, but that token is not stored in telemetry.
+
+Before sign-in, reports remain only in memory (maximum 20) and are uploaded after successful authentication in the same browser tab. Failed logins that never reach a successful sign-in are not centrally visible; there is intentionally no anonymous ingestion endpoint. Reloading clears that memory queue. Diagnostic timestamps are client-supplied and bounded by the server; they are not security-audit proof.
+
+The server derives an internal actor ID solely for per-account rate limiting, deduplicates matching events for five minutes, permits at most 20 occurrences per rolling hour, and deletes diagnostics older than 30 days when ingesting. The private table has RLS and no direct client grants. Only validated RPCs can ingest. Only a database-verified active administrator can list recent events; the list omits actor IDs. No external service or messages to other people are used. Failed reporting is swallowed, bounded and does not change login, scoring or saving outcomes. Telemetry RPC failures do not recursively report themselves.
+
+Admin > 系統狀態與備份 > 近期錯誤紀錄 shows first occurrence, most recent report, category, count, app version and HTTP status. This is diagnostic collection and an on-demand admin view, not an automatic push alert or a complete infrastructure outage monitor. Existing accounts, saved golf records and scoring functions are unchanged. Ephemeral monitoring data is intentionally not part of the version-2 application backup.

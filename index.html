@@ -10,7 +10,7 @@
   
 <script src="/scripts/weather.js?v=2026.11.15.04"></script><link rel="stylesheet" href="/styles/weather.css?v=2026.11.15.02">
 <script src="/scripts/personal-round-amounts.js?v=2026.11.01.07"></script><link rel="stylesheet" href="/styles/personal-round-amounts.css?v=2026.11.01.07">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/sync-status.js?v=2026.12.02.02"></script><script src="/scripts/backup-validation.js?v=2026.12.02.02"></script><script src="/scripts/reliable-save.js?v=2026.12.02.01"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.01.01"></script><script src="/scripts/high-low.js?v=2026.12.01.01"></script><script src="/scripts/high-low-ui.js?v=2026.12.01.02"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/error-monitor.js?v=2026.12.02.03"></script><script src="/scripts/sync-status.js?v=2026.12.02.02"></script><script src="/scripts/backup-validation.js?v=2026.12.02.02"></script><script src="/scripts/reliable-save.js?v=2026.12.02.01"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.01.01"></script><script src="/scripts/high-low.js?v=2026.12.01.01"></script><script src="/scripts/high-low-ui.js?v=2026.12.01.02"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -649,7 +649,8 @@ function courseAdminName(c){
   if(!c) return '';
   return [c.display_name_zh,c.display_name_ja,c.display_name].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' / ')||c.course_name;
 }
-const APP_BUILD_VERSION='2026.12.02.02';
+const APP_BUILD_VERSION='2026.12.02.03';
+const errorMonitor=FortisErrorMonitor.create({version:APP_BUILD_VERSION,ready:()=>!!currentSession?.access_token,send:event=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);return sb('rpc/fortis_monitor_record',{method:'POST',body:JSON.stringify(event),signal:controller.signal}).finally(()=>clearTimeout(timer));}});
 let fortisUpdateReloading=false;
 
 function showFortisUpdateBanner(serverVersion){
@@ -1035,6 +1036,7 @@ async function handleLoggedIn(session){
   }
 
   currentSession=session; currentUser=session.user;
+  void errorMonitor.flush();
   await loadProfile();
   document.querySelector('.nav').classList.remove('hidden');
   document.getElementById('navAdmin').classList.remove('hidden');
@@ -1083,8 +1085,11 @@ async function loadProfile(){
 }
 async function signInUser(){
   const email=document.getElementById('auth電子郵件').value.trim(), password=document.getElementById('auth密碼').value;
+  try{
   const {error}=await authClient.auth.signInWithPassword({email,password});
+  if(error)errorMonitor.report('login_failed',Number.isInteger(error.status)?error.status:0);
   document.getElementById('authMsg').innerHTML=error?`<span class="bad">${error.message}</span>`:'登入中…';
+  }catch{errorMonitor.report('login_failed');document.getElementById('authMsg').textContent='無法連線登入，請確認網路後再試。';}
 }
 async function signUpUser(){
   const email=document.getElementById('auth電子郵件').value.trim(), password=document.getElementById('auth密碼').value;
@@ -1094,7 +1099,7 @@ async function signUpUser(){
 async function signOutUser(){await endActiveScoringSession();await authClient.auth.signOut();}
 
 async function loadConfig(){try{let r=await fetch('/api/config',{cache:'no-store'}); let j=await r.json(); SB.url=j.supabaseUrl; SB.key=j.supabaseAnonKey; document.getElementById('dbStatus').innerHTML=SB.url&&SB.key?'<span class="ok">Connected to Vercel config.</span>':'<span class="bad">Missing env vars.</span>';}catch(e){document.getElementById('dbStatus').innerHTML='<span class="bad">Could not load /api/config.</span>';}}
-async function sb(path,opts={}){if(!SB.url||!SB.key) throw new Error('Missing Supabase config'); let r=await fetch(`${SB.url}/rest/v1/${path}`,{cache:'no-store',...opts,headers:{apikey:SB.key,Authorization:`Bearer ${currentSession?.access_token||SB.key}`,'Content-Type':'application/json','Cache-Control':'no-cache',Pragma:'no-cache',Prefer:'return=representation',...(opts.headers||{})}}); if(!r.ok){let t=await r.text(); throw new Error(t)} return await r.json();}
+async function sb(path,opts={}){if(!SB.url||!SB.key) throw new Error('Missing Supabase config'); let r=await fetch(`${SB.url}/rest/v1/${path}`,{cache:'no-store',...opts,headers:{apikey:SB.key,Authorization:`Bearer ${currentSession?.access_token||SB.key}`,'Content-Type':'application/json','Cache-Control':'no-cache',Pragma:'no-cache',Prefer:'return=representation',...(opts.headers||{})}}); if(!r.ok){if(r.status===401&&!path.startsWith('rpc/fortis_monitor_'))errorMonitor.report('session_expired',401);let t=await r.text(); throw new Error(t)} return await r.json();}
 
 async function forceFullSync(button){
   if(button){button.disabled=true;button.textContent='同步中…';}
@@ -1144,11 +1149,13 @@ if('serviceWorker' in navigator){
 document.addEventListener('visibilitychange',()=>{refreshAfterForeground().catch(console.error);});
 window.addEventListener('pageshow',()=>{refreshAfterForeground().catch(console.error);});
 window.addEventListener('error',event=>{
+  errorMonitor.report('runtime_error');
   console.error('Fortis runtime error:',event.error||event.message);
   setProductionStatus('偵測到程式錯誤，可在管理頁使用「修復手機快取」。','bad');
 });
 
 window.addEventListener('unhandledrejection',event=>{
+  errorMonitor.report('runtime_error');
   console.error('Fortis promise error:',event.reason);
   setProductionStatus('資料操作發生錯誤，請重新同步；若仍持續可修復手機快取。','bad');
 });
@@ -1183,7 +1190,7 @@ try{
   db.seasons=[];
 }
 
-localStorage.setItem('fortisLastSuccessfulSync',new Date().toISOString()); updateLastSyncStatus(); setProductionStatus(`資料已更新：${db.scores.length} 筆逐洞成績`); setupCourseSelect(); if(currentPage==='home')renderHome();if(currentPage==='costs')renderPersonalCosts(); document.getElementById('dbStatus').innerHTML=`<span class="ok">Supabase 已連線。</span> Courses: ${db.courses.length}, holes: ${db.holes.length}, matchups: ${db.matchups.length}, rounds: ${db.rounds.length}`; document.getElementById('dataView').innerHTML=`Courses ${db.courses.length}<br>Holes ${db.holes.length}<br>Matchups ${db.matchups.length}<br>Players ${db.players.length}<br>Rounds ${db.rounds.length}<br>History ${db.history.length}<br>Seasons ${db.seasons.length}`;}catch(e){let retry=`<button class="btn2" onclick="loadAll()">重試載入</button>`;document.getElementById('dbStatus').innerHTML='<span class="bad">Supabase error: '+e.message+'</span> '+retry;if(document.getElementById('summaryContent'))document.getElementById('summaryContent').innerHTML=`<div class="card"><h2>資料載入失敗</h2><p class="bad">${e.message}</p>${retry}</div>`;}}
+localStorage.setItem('fortisLastSuccessfulSync',new Date().toISOString()); updateLastSyncStatus(); setProductionStatus(`資料已更新：${db.scores.length} 筆逐洞成績`); setupCourseSelect(); if(currentPage==='home')renderHome();if(currentPage==='costs')renderPersonalCosts(); document.getElementById('dbStatus').innerHTML=`<span class="ok">Supabase 已連線。</span> Courses: ${db.courses.length}, holes: ${db.holes.length}, matchups: ${db.matchups.length}, rounds: ${db.rounds.length}`; document.getElementById('dataView').innerHTML=`Courses ${db.courses.length}<br>Holes ${db.holes.length}<br>Matchups ${db.matchups.length}<br>Players ${db.players.length}<br>Rounds ${db.rounds.length}<br>History ${db.history.length}<br>Seasons ${db.seasons.length}`;}catch(e){errorMonitor.report('sync_failed');let retry=`<button class="btn2" onclick="loadAll()">重試載入</button>`;document.getElementById('dbStatus').innerHTML='<span class="bad">Supabase error: '+e.message+'</span> '+retry;if(document.getElementById('summaryContent'))document.getElementById('summaryContent').innerHTML=`<div class="card"><h2>資料載入失敗</h2><p class="bad">${e.message}</p>${retry}</div>`;}}
 function makePlayers(){
   let n=+(document.getElementById('playerCount')?.value || 4);
   const solo=n===1;
@@ -1931,7 +1938,7 @@ function buildCourse(){
 
 const roundSync=FortisSyncStatus.create(state=>{const el=document.getElementById('roundSyncStatus');if(el)el.textContent=FortisSyncStatus.message(state);});
 window.addEventListener('offline',()=>roundSync.network(false));
-window.addEventListener('online',()=>{roundSync.network(true);if(round&&!round.saveEnvelope)syncLiveRound();});
+window.addEventListener('online',()=>{roundSync.network(true);void errorMonitor.flush();if(round&&!round.saveEnvelope)syncLiveRound();});
 roundSync.network(navigator.onLine!==false);
 function saveActiveRound(){
   if(round){
@@ -1973,7 +1980,7 @@ function syncLiveRound(){
   const secureUpload=FortisRoundSecurity.sync(sb,round);
   if(round.securityVersion===1)secureUpload.then(()=>roundSync.ack(syncTicket),()=>roundSync.fail(syncTicket));
   pendingLiveSyncs.add(secureUpload);
-  secureUpload.then(()=>pendingLiveSyncs.delete(secureUpload),()=>{pendingLiveSyncs.delete(secureUpload);setProductionStatus('記分同步失敗，本機草稿仍保留，請重新同步。','bad');});
+  secureUpload.then(()=>pendingLiveSyncs.delete(secureUpload),()=>{pendingLiveSyncs.delete(secureUpload);errorMonitor.report('sync_failed');setProductionStatus('記分同步失敗，本機草稿仍保留，請重新同步。','bad');});
   if(round.tournament) queueTournamentSync();
   if(['vegas','crossGroup','solo','highLowTotal','highLow'].includes(round.gameMode)||round.tournament?.gameKind==='cross')return Promise.resolve();
   const request=writeLiveRound();
@@ -2002,7 +2009,7 @@ function syncLiveRound(){
     });
     if(round?.securityVersion!==1)roundSync.ack(ticket);
   }catch(e){
-    roundSync.fail(ticket);
+    roundSync.fail(ticket);errorMonitor.report('sync_failed');
     console.log('Live sync failed:', e.message);
   }
 }
@@ -3039,7 +3046,7 @@ if(round.securityVersion===1){round.securitySavingComplete=true;saveActiveRound(
 await FortisRoundSecurity.finish(sb,round);
 }
 const achievements={...buildRoundAchievements(completedRound,priorScores),roundId:round_id,savedConfirmed:round.reliableSaveVersion===1};localRounds.push(round);await endActiveScoringSession();await loadAll();clearActiveRound();round=null;renderSummary();showPage('summary');const peoriaStarted=!FortisGameModes.multiple(completedRound)&&!(['highLowTotal','highLow'].includes(completedRound.gameMode)||completedRound.separateGame)&&completedRound.players.length>1&&typeof FortisPeoriaUI!=='undefined'&&FortisPeoriaUI.afterSave(completedRound,round_id);if(!peoriaStarted)setTimeout(()=>showRoundAchievements(achievements),120);
-}catch(e){if(round?.saveEnvelope){try{saveActiveRound();}catch{}setProductionStatus('儲存尚未確認，草稿已保留。請按儲存重試。','bad');alert('儲存尚未確認，請按儲存重試。草稿仍保留，不會重複建立回合。\n'+e.message);}else alert('Save failed: '+e.message)}finally{roundActionPending=false;}}
+}catch(e){errorMonitor.report('save_unconfirmed');if(round?.saveEnvelope){try{saveActiveRound();}catch{}setProductionStatus('儲存尚未確認，草稿已保留。請按儲存重試。','bad');alert('儲存尚未確認，請按儲存重試。草稿仍保留，不會重複建立回合。\n'+e.message);}else alert('Save failed: '+e.message)}finally{roundActionPending=false;}}
 function renderHeadToHead(){
   let records={};
 
@@ -4159,6 +4166,7 @@ function renderAdmin(){
   <div class="card"><h2>帳號與球員對應</h2><button class="btn2" onclick="loadAdminUsers()">重新載入帳號</button><div id="adminUsers" class="small" style="margin-top:10px">正在載入帳號…</div><p class="small">每個登入帳號必須對應一位球員。首頁與個人統計只會顯示該帳號所對應的球員資料。</p></div>
   <div id="adminPlayerWarnings"></div>
   <div class="card"><h2>Add Player</h2><div class="grid"><div><label>球員 Name</label><input id="admPlayer" placeholder="Ralf"></div><div><label>&nbsp;</label><button onclick="adminAddPlayer()">Add Player</button></div></div></div>
+  <details class="card" id="adminAdvancedTools"><summary style="cursor:pointer;font-weight:600;padding:8px 0">進階管理（新增球場與讓桿）</summary>
   <div class="card">
     <h2>🏌️ 球場管理 — 新增球場</h2>
     <div class="grid">
@@ -4211,6 +4219,7 @@ function renderAdmin(){
     <p class="small" style="margin-top:10px">這一步只建立球場基本資料。建立後會自動選取新球場，下一步再加入整張計分卡的洞資料。</p>
   </div>
   <div class="card"><h2>Add / Update Matchup Handicap</h2><div class="grid"><div><label>Giver</label><input id="admGiver" placeholder="Paul"></div><div><label>Receiver</label><input id="admReceiver" placeholder="Davie"></div><div><label>Holes Given</label><input id="admHoles" type="number" value="0"></div><div><label>&nbsp;</label><button onclick="adminSaveMatchup()">Save Matchup</button></div></div></div>
+  </details>
   <div class="card">
     <h2>⛳ Course Manager</h2>
     <div class="grid">
@@ -4752,7 +4761,7 @@ function renderProductionInfrastructureCard(){
   card.id='productionInfrastructureCard';
   card.className='card';
   card.innerHTML=`
-    <h2>系統狀態與備份</h2>
+    <h2>系統狀態與備份</h2><section><h3>近期錯誤紀錄</h3><button class="btn2" onclick="loadErrorMonitor()">重新整理錯誤紀錄</button><div id="errorMonitorList" class="small">尚未載入</div></section>
 
     <div class="admin-dashboard">
       <div class="admin-metric">
@@ -4795,11 +4804,17 @@ function renderProductionInfrastructureCard(){
     </div>
   `;
   root.prepend(card);
+  void loadErrorMonitor();
 
   updateLastSyncStatus();
   runProductionHealthCheck();
 }
 
+async function loadErrorMonitor(){
+ const el=document.getElementById('errorMonitorList');if(!el||currentProfile?.role!=='admin')return;
+ const names={login_failed:'登入失敗',session_expired:'登入狀態過期',save_unconfirmed:'儲存未確認',sync_failed:'同步失敗',runtime_error:'程式錯誤'};
+ try{const rows=await sb('rpc/fortis_monitor_list',{method:'POST',body:'{}'});el.innerHTML=rows.length?'<div class="scroll"><table><tr><th>首次發生</th><th>最近回報</th><th>問題</th><th>次數</th><th>版本</th><th>HTTP</th></tr>'+rows.map(r=>`<tr><td>${adminEscapeHtml(new Date(r.first_seen).toLocaleString('zh-TW'))}</td><td>${adminEscapeHtml(new Date(r.last_seen).toLocaleString('zh-TW'))}</td><td>${adminEscapeHtml(names[r.kind]||'未知')}</td><td>${r.occurrences}</td><td>${adminEscapeHtml(r.app_version)}</td><td>${r.http_status||'—'}</td></tr>`).join('')+'</table></div>':'最近 30 天沒有收到錯誤紀錄。';}catch{el.textContent='目前無法載入錯誤紀錄，可稍後重試。';}
+}
 async function runProductionHealthCheck(){
   const box=document.getElementById('productionHealthBox');
   const title=document.getElementById('productionHealthTitle');

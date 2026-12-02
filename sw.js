@@ -1,7 +1,8 @@
-const CACHE = 'fortis-golf-2026-12-02-backup-sync-status';
+const CACHE = 'fortis-golf-2026-12-02-error-monitoring';
 
 const ASSETS = [
   '/index.html',
+  '/scripts/error-monitor.js?v=2026.12.02.03',
   '/scripts/sync-status.js?v=2026.12.02.02',
   '/scripts/backup-validation.js?v=2026.12.02.02',
   '/scripts/reliable-save.js?v=2026.12.02.01',
