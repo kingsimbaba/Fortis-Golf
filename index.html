@@ -10,7 +10,7 @@
   
 <script src="/scripts/weather.js?v=2026.11.15.04"></script><link rel="stylesheet" href="/styles/weather.css?v=2026.11.15.02">
 <script src="/scripts/personal-round-amounts.js?v=2026.11.01.07"></script><link rel="stylesheet" href="/styles/personal-round-amounts.css?v=2026.11.01.07">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/reliable-save.js?v=2026.12.02.01"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.01.01"></script><script src="/scripts/high-low.js?v=2026.12.01.01"></script><script src="/scripts/high-low-ui.js?v=2026.12.01.02"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/sync-status.js?v=2026.12.02.02"></script><script src="/scripts/backup-validation.js?v=2026.12.02.02"></script><script src="/scripts/reliable-save.js?v=2026.12.02.01"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.01.01"></script><script src="/scripts/high-low.js?v=2026.12.01.01"></script><script src="/scripts/high-low-ui.js?v=2026.12.01.02"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -563,7 +563,7 @@ th{color:var(--muted)}
 </style>
 <link rel="stylesheet" href="styles/fortis-design.css?v=2026.10.03.02">
 </head><body>
-<header><div class="fortis-brand"><img class="fortis-logo" src="icon-192.png" width="48" height="48" alt="金龍與69旗幟"><h1>地獄倒霉鬼</h1></div><div id="userBar" class="small"></div></header><div class="wrap">
+<header><div class="fortis-brand"><img class="fortis-logo" src="icon-192.png" width="48" height="48" alt="金龍與69旗幟"><h1>地獄倒霉鬼</h1></div><div id="userBar" class="small"></div></header><div class="wrap"><p id="roundSyncStatus" class="small" role="status" aria-live="polite"></p>
 <section id="auth" class="page"><div class="card"><h2>登入</h2><p class="small">請輸入電子郵件再按登入即可.</p><div class="grid"><div><label>電子郵件</label><input id="auth電子郵件" type="email" placeholder="you@example.com"></div><div><label>密碼</label><input id="auth密碼" type="password" placeholder="密碼"></div><button onclick="signInUser()">登入</button><button class="btn2" onclick="signUpUser()">建立帳號</button><button id="forgotPassword" type="button" class="btn2" onclick="requestPasswordReset()">忘記密碼</button></div><div id="authMsg" class="small" style="margin-top:10px"></div></div></section>
 <section id="passwordReset" class="page hidden"><div class="card">
 <h2>重設密碼</h2><p class="small">請設定新密碼，完成後再登入。</p>
@@ -649,7 +649,7 @@ function courseAdminName(c){
   if(!c) return '';
   return [c.display_name_zh,c.display_name_ja,c.display_name].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' / ')||c.course_name;
 }
-const APP_BUILD_VERSION='2026.12.02.01';
+const APP_BUILD_VERSION='2026.12.02.02';
 let fortisUpdateReloading=false;
 
 function showFortisUpdateBanner(serverVersion){
@@ -1929,9 +1929,14 @@ function buildCourse(){
   return holes;
 }
 
+const roundSync=FortisSyncStatus.create(state=>{const el=document.getElementById('roundSyncStatus');if(el)el.textContent=FortisSyncStatus.message(state);});
+window.addEventListener('offline',()=>roundSync.network(false));
+window.addEventListener('online',()=>{roundSync.network(true);if(round&&!round.saveEnvelope)syncLiveRound();});
+roundSync.network(navigator.onLine!==false);
 function saveActiveRound(){
   if(round){
     localStorage.setItem('fortisActiveRound', JSON.stringify({round, roundHole}));
+    roundSync.local(round.id);if(round.saveEnvelope)roundSync.pending();
   }
 }
 
@@ -1964,7 +1969,9 @@ function requireRoundEditor(){
 function syncLiveRound(){
   if(!round || roundActionPending) return Promise.resolve();
   if(!requireRoundEditor())return Promise.resolve();
+  const syncTicket=roundSync.ticket();
   const secureUpload=FortisRoundSecurity.sync(sb,round);
+  if(round.securityVersion===1)secureUpload.then(()=>roundSync.ack(syncTicket),()=>roundSync.fail(syncTicket));
   pendingLiveSyncs.add(secureUpload);
   secureUpload.then(()=>pendingLiveSyncs.delete(secureUpload),()=>{pendingLiveSyncs.delete(secureUpload);setProductionStatus('記分同步失敗，本機草稿仍保留，請重新同步。','bad');});
   if(round.tournament) queueTournamentSync();
@@ -1977,6 +1984,7 @@ function syncLiveRound(){
   async function writeLiveRound(){
   if(!round||['vegas','crossGroup','solo','highLowTotal','highLow'].includes(round.gameMode)||round.tournament?.gameKind==='cross') return;
 
+  const ticket=roundSync.ticket();
   try{
     const sharedRound={...round,_presence:activeRecorderDetails()};
     await sb('live_rounds',{
@@ -1992,7 +2000,9 @@ function syncLiveRound(){
         active:true
       })
     });
+    if(round?.securityVersion!==1)roundSync.ack(ticket);
   }catch(e){
+    roundSync.fail(ticket);
     console.log('Live sync failed:', e.message);
   }
 }
@@ -2994,8 +3004,9 @@ if(round.reliableSaveVersion===1){
  if(!round.saveEnvelope)round.saveEnvelope=FortisReliableSave.build(round,activeSeason,calcIndividual,nextGive,FortisGameModes);
  saveActiveRound();
  setProductionStatus('正在確認完整儲存，請勿關閉頁面。');
+ roundSync.pending();
  round_id=await FortisReliableSave.submit(sb,round);
- round.securityFinished=true;round.securitySavingComplete=true;round.vegasFortisRoundId=round_id;saveActiveRound();
+ round.securityFinished=true;round.securitySavingComplete=true;round.vegasFortisRoundId=round_id;saveActiveRound();roundSync.saved();
 }else{
 round_id=round.vegasFortisRoundId||null;
 if(!round_id){
@@ -4774,13 +4785,12 @@ function renderProductionInfrastructureCard(){
       <button class="btn2" onclick="runProductionHealthCheck()">重新檢查</button>
       <button class="btn2" onclick="checkForFortisUpdate()">檢查更新</button>
       <button class="btn2" onclick="repairFortisApp()">修復手機快取</button>
-      <button class="btn2" onclick="downloadFortisBackup()">下載完整備份</button>
-      <button class="btn2" onclick="document.getElementById('fortisRestoreFile').click()">從備份還原</button>
+      <button class="btn2" onclick="downloadFortisBackup()">下載應用資料備份</button>
+      <button class="btn2" onclick="document.getElementById('fortisRestoreFile').click()">驗證備份檔</button>
     </div>
 
     <div class="small" style="margin-top:10px">
-      備份包含球場、球洞、組合、球員、對戰、歷史、球局、逐洞成績、賽季與帳號設定。
-      還原前會先檢查檔案並要求再次確認。
+      備份包含球場、球局、成績、球員、帳號對應及記分權限紀錄；不包含登入密碼、私人收支與上傳照片。驗證不會覆寫正式資料。
     </div>
   `;
   root.prepend(card);
@@ -4849,109 +4859,26 @@ async function runProductionHealthCheck(){
 }
 
 async function downloadFortisBackup(){
-  if(!(currentProfile&&currentProfile.role==='admin')){
-    alert('只有管理員可以下載備份。');
-    return;
-  }
-
-  const button=event?.target;
-  if(button){button.disabled=true;button.textContent='備份中…';}
-
-  try{
-    const tables=[
-      'courses','holes','course_combos','players','matchups','matchup_history',
-      'fortis_rounds','hole_scores','seasons','profiles'
-    ];
-
-    const backup={
-      format:'fortis-golf-backup',
-      schemaVersion:1,
-      appVersion:APP_BUILD_VERSION,
-      createdAt:new Date().toISOString(),
-      tables:{}
-    };
-
-    for(const table of tables){
-      backup.tables[table]=await loadPaged(`${table}?select=*&order=id`);
-    }
-
-    const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
-    const url=URL.createObjectURL(blob);
-    const a=document.createElement('a');
-    const stamp=new Date().toISOString().slice(0,10).replaceAll('-','');
-    a.href=url;
-    a.download=`fortis-golf-backup-${stamp}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-
-    alert('完整備份已下載。');
-  }catch(e){
-    alert('備份失敗：'+e.message);
-  }finally{
-    if(button){button.disabled=false;button.textContent='下載完整備份';}
-  }
+ if(currentProfile?.role!=='admin')return alert('只有管理員可以下載備份。');
+ try{
+  const backup=await sb('rpc/fortis_export_backup',{method:'POST',body:'{}'});
+  const summary=FortisBackupValidation.validate(backup);
+  const checked=await sb('rpc/fortis_verify_backup',{method:'POST',body:JSON.stringify({payload:backup})});
+  if(!checked.verified)throw Error('備份驗證失敗');
+  const blob=new Blob([JSON.stringify(backup)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='fortis-golf-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+  alert(`備份已建立並通過完整性檢查：${summary.tables} 組資料，${summary.rows} 筆。請保留下載檔。`);
+ }catch(e){alert('備份失敗：'+e.message);}
 }
-
 async function restoreFortisBackup(event){
-  const input=event?.target;
-  const file=input?.files?.[0];
-  if(!file) return;
-
-  try{
-    if(!(currentProfile&&currentProfile.role==='admin')){
-      throw new Error('只有管理員可以還原備份。');
-    }
-
-    const raw=await file.text();
-    const backup=JSON.parse(raw);
-
-    if(backup?.format!=='fortis-golf-backup'||!backup?.tables){
-      throw new Error('這不是有效的 地獄倒霉鬼 備份檔。');
-    }
-
-    const supported=[
-      'courses','holes','course_combos','players','matchups','matchup_history',
-      'fortis_rounds','hole_scores','seasons'
-    ];
-
-    const summary=supported
-      .filter(table=>Array.isArray(backup.tables[table]))
-      .map(table=>`${table}: ${backup.tables[table].length}`)
-      .join('\\n');
-
-    const confirmed=confirm(
-      `備份日期：${backup.createdAt||'未知'}\n\n${summary}\n\n`+
-      '還原會依照主鍵更新或補回資料，不會先清空資料庫。確定繼續？'
-    );
-    if(!confirmed) return;
-
-    for(const table of supported){
-      const rows=backup.tables[table];
-      if(!Array.isArray(rows)||!rows.length) continue;
-
-      const chunkSize=200;
-      for(let i=0;i<rows.length;i+=chunkSize){
-        const chunk=rows.slice(i,i+chunkSize);
-        await sb(table,{
-          method:'POST',
-          headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
-          body:JSON.stringify(chunk)
-        });
-      }
-    }
-
-    await loadAll();
-    renderSummary();
-    renderAdmin();
-    setTimeout(renderProductionInfrastructureCard,0);
-    alert('備份還原完成。');
-  }catch(e){
-    alert('還原失敗：'+e.message);
-  }finally{
-    if(input) input.value='';
-  }
+ const input=event?.target,file=input?.files?.[0];if(!file)return;
+ try{
+  if(currentProfile?.role!=='admin')throw Error('只有管理員可以驗證備份。');
+  const backup=JSON.parse(await file.text());FortisBackupValidation.validate(backup);
+  const result=await sb('rpc/fortis_verify_backup',{method:'POST',body:JSON.stringify({payload:backup})});
+  if(!result.verified)throw Error('完整性檢查失敗');
+  alert(`備份完整性檢查通過：${result.tables} 組資料，${result.rows} 筆。\n沒有修改正式資料。實際還原需先在隔離環境演練，再另行確認。`);
+ }catch(e){alert('備份驗證失敗：'+e.message);}finally{if(input)input.value='';}
 }
 
 function adminEscapeHtml(value){
