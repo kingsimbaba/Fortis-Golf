@@ -1,0 +1,18 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import {createRequire} from 'node:module';const require=createRequire(import.meta.url),M=require('../scripts/game-modes.js'),Security=require('../scripts/round-security.js'),Save=require('../scripts/reliable-save.js');
+const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),save=html.slice(html.indexOf('async function saveRound(){'),html.indexOf('function renderHeadToHead(){'));
+const fixture=selectedGames=>({id:100,securityVersion:1,recorderId:'creator',reliableSaveVersion:1,selectedGames,gameMode:selectedGames[0],players:['A','B','C','D'],initialRanks:[1,2,3,4],courseName:'Test',course:Array.from({length:18},()=>({par:4})),scores:Array.from({length:18},()=>[3,4,5,4]),putts:Array.from({length:18},()=>[2,2,2,2])});
+function context(r,sb){const alerts=[],state={clear:0,save:0};return {round:r,roundActionPending:false,requireFortisPlayerNames:()=>true,requireRoundEditor:()=>!r.saveEnvelope,FortisRoundSecurity:Security,FortisReliableSave:Save,FortisGameModes:M,pendingLiveSyncs:new Set(),db:{seasons:[],scores:[]},currentUser:{id:'creator'},calcIndividual:()=>[],nextGive:()=>{},buildRoundAchievements:()=>({}),saveActiveRound:()=>state.save++,localRounds:[],endActiveScoringSession:async()=>{},loadAll:async()=>{},clearActiveRound:()=>state.clear++,renderSummary:()=>{},showPage:()=>{},showRoundAchievements:()=>{},setTimeout:()=>{},crypto:{randomUUID:()=> 'snapshot'},alert:m=>alerts.push(m),setProductionStatus:()=>{},sb,alerts,state};}
+for(let mask=1;mask<16;mask++)test('lost response and retry preserve one save: '+mask,async()=>{
+ const selected=M.MODES.filter((_,i)=>mask&(1<<i)),r=fixture(selected);let receipt=null,attempts=0,commits=0,updates=0;
+ const c=context(r,async(path,opts)=>{const b=JSON.parse(opts.body);if(path==='rpc/fortis_round_command'){updates++;return {creator_id:'creator'};}assert.equal(path,'rpc/fortis_save_round');attempts++;if(!receipt){receipt=JSON.stringify(b.payload);commits++;throw Error('Connection dropped after commit');}assert.equal(JSON.stringify(b.payload),receipt);return {confirmed:true,round_id:12,already_saved:true};});
+ vm.createContext(c);vm.runInContext(save,c);await c.saveRound();assert.equal(c.state.clear,0);assert.equal(c.round,r);assert.ok(r.saveEnvelope);assert.ok(!Security.canEdit(r,'creator',false));const checkpoint=c.state.save;assert.ok(checkpoint>0);const before=updates;
+ c.calcIndividual=()=>{throw Error('Must reuse frozen submission');};await c.saveRound();assert.equal(c.round,null);assert.equal(c.state.clear,1);assert.equal(commits,1);assert.equal(attempts,2);assert.equal(updates,before);
+});
+test('atomic payload preserves legacy score, putt and round fields',async()=>{
+ for(const games of M.MODES.map(m=>[m]).concat([M.MODES])){
+  const r=fixture(games);delete r.reliableSaveVersion;const requests=[];
+  const c=context(r,async(path,opts)=>{requests.push({path,b:JSON.parse(opts.body)});return path==='fortis_rounds'?[{id:1}]:{creator_id:'creator'};});vm.createContext(c);vm.runInContext(save,c);await c.saveRound();assert.equal(c.alerts.length,0);
+  const payload=Save.build(r,null,()=>[],()=>{},M),expected=requests.find(x=>x.path==='fortis_rounds').b;delete expected.security_session_id;delete expected.played_at;delete payload.round.played_at;assert.deepEqual(payload.round,expected);
+  const scores=requests.find(x=>x.path==='hole_scores').b.map(({round_id,...s})=>s);assert.deepEqual(payload.scores,scores);
+ }
+});
