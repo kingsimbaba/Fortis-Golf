@@ -1,16 +1,19 @@
-const CACHE = 'fortis-golf-2026-11-27-vegas-first-pairing';
+const CACHE = 'fortis-golf-2026-12-02-reliable-save';
 
 const ASSETS = [
   '/index.html',
-  '/scripts/high-low.js?v=2026.11.27.01',
-  '/scripts/high-low-ui.js?v=2026.11.27.05',
-  '/scripts/game-modes.js?v=2026.11.27.05',
+  '/scripts/reliable-save.js?v=2026.12.02.01',
+  '/scripts/round-security.js?v=2026.12.02.01',
+  '/scripts/incremental-sync.js?v=2026.12.01.01',
+  '/scripts/high-low.js?v=2026.12.01.01',
+  '/scripts/high-low-ui.js?v=2026.12.01.02',
+  '/scripts/game-modes.js?v=2026.12.01.01',
   '/scripts/personal-round-amounts.js?v=2026.11.01.07',
   '/styles/personal-round-amounts.css?v=2026.11.01.07',
   '/scripts/peoria.js?v=2026.10.26.05',
   '/scripts/peoria-ui.js?v=2026.10.26.05',
   '/styles/peoria.css?v=2026.10.26.05',
-  '/scripts/vegas.js?v=2026.10.24.02',
+  '/scripts/vegas.js?v=2026.12.01.01',
   '/scripts/cross-group.js?v=2026.10.24.02',
   '/scripts/tournament.js?v=2026.10.24.02',
   '/styles/fortis-design.css?v=2026.10.03.02',
