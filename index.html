@@ -3999,6 +3999,8 @@ let roundLibraryTotal=0;
 let roundLibrarySearchResults=null;
 let roundLibrarySearchTimer=null;
 let roundLibrarySearching=false;
+let roundLibraryError=false;
+let roundLibraryRequest=0;
 
 async function fetchRoundLibraryTotal(){
   if(!SB.url||!SB.key) return db.rounds.length;
@@ -4017,58 +4019,58 @@ async function fetchRoundLibraryTotal(){
   return Number.isFinite(total)?total:db.rounds.length;
 }
 
+function refreshRoundLibraryResults(){
+  const results=document.getElementById('roundLibraryResults');
+  if(results)results.innerHTML=renderRoundLibraryResults();
+}
 function setRoundLibraryQuery(v){
-  roundLibraryQuery=String(v||'').trim();
+  roundLibraryQuery=String(v||'');
   roundLibraryVisible=3;
   clearTimeout(roundLibrarySearchTimer);
-
-  if(!roundLibraryQuery){
-    roundLibrarySearchResults=null;
-    roundLibrarySearching=false;
-    renderSummary();
-    return;
-  }
-
-  roundLibrarySearching=true;
-  renderSummary();
-  roundLibrarySearchTimer=setTimeout(()=>searchAllRoundHistory(roundLibraryQuery),300);
+  const request=++roundLibraryRequest;
+  const query=roundLibraryQuery.trim();
+  roundLibraryError=false;
+  roundLibrarySearchResults=null;
+  roundLibrarySearching=!!query;
+  const input=document.getElementById('roundLibrarySearch');
+  if(input&&input.value!==roundLibraryQuery)input.value=roundLibraryQuery;
+  refreshRoundLibraryResults();
+  if(query)roundLibrarySearchTimer=setTimeout(()=>searchAllRoundHistory(query,request),300);
 }
-
-async function searchAllRoundHistory(query){
-  const requested=String(query||'').trim();
-  if(!requested) return;
+function roundLibraryMatches(r,query){
+  const q=query.toLocaleLowerCase();
+  const names=Array.isArray(r.players)?r.players:[];
+  const fields=[r.round_name,r.course_name,r.course_combo,...names];
+  if(fields.some(v=>String(v??'').toLocaleLowerCase().includes(q)))return true;
+  if(!r.played_at)return false;
+  const d=new Date(r.played_at);
+  if(!Number.isFinite(d.getTime()))return false;
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d);
+  const val=t=>parts.find(p=>p.type===t)?.value;
+  const y=val('year'),m=val('month'),day=val('day');
+  const normalized=q.replace(/[-.年月]/g,'/').replace(/日$/,'');
+  return [m+'/'+day,Number(m)+'/'+Number(day),y+'/'+m+'/'+day,y+'/'+Number(m)+'/'+Number(day),m+'/'+Number(day),Number(m)+'/'+day,y+'/'+m+'/'+Number(day),y+'/'+Number(m)+'/'+day].includes(normalized);
+}
+async function searchAllRoundHistory(query,request){
   try{
-    const safe=requested.replace(/[,*()]/g,' ').trim();
-    const encoded=encodeURIComponent(`*${safe}*`);
-    const textMatches=await sb(`fortis_rounds?select=*&or=(round_name.ilike.${encoded},course_name.ilike.${encoded},course_combo.ilike.${encoded})&order=id.desc&limit=500`).catch(()=>[]);
-    const scoreMatches=await sb(`hole_scores?select=round_id&player_name=ilike.${encoded}&limit=1000`).catch(()=>[]);
-    const ids=[...new Set(scoreMatches.map(x=>x.round_id).filter(Boolean))];
-    let playerRounds=[];
-    if(ids.length){
-      playerRounds=await sb(`fortis_rounds?select=*&id=in.(${ids.slice(0,500).join(',')})&order=id.desc&limit=500`).catch(()=>[]);
-    }
-    if(roundLibraryQuery!==requested) return;
-    const merged=new Map();
-    [...textMatches,...playerRounds].forEach(r=>merged.set(String(r.id),r));
-    roundLibrarySearchResults=[...merged.values()].sort((a,b)=>Number(b.id)-Number(a.id));
+    const rows=await loadPaged('fortis_rounds?select=id,round_name,course_name,course_combo,played_at,players,security_session_id&order=id.desc');
+    if(request!==roundLibraryRequest)return;
+    roundLibrarySearchResults=rows.filter(r=>roundLibraryMatches(r,query));
   }catch(e){
+    if(request!==roundLibraryRequest)return;
     console.error('Round search failed:',e);
-    roundLibrarySearchResults=[];
+    roundLibraryError=true;
   }finally{
-    if(roundLibraryQuery===requested){
+    if(request===roundLibraryRequest){
       roundLibrarySearching=false;
-      renderSummary();
-      setTimeout(()=>{
-        const input=document.getElementById('roundLibrarySearch');
-        if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length);}
-      },0);
+      refreshRoundLibraryResults();
     }
   }
 }
 
 async function loadMoreRoundLibrary(){
   roundLibraryVisible+=10;
-  if(!roundLibraryQuery && roundLibraryVisible>db.rounds.length && db.rounds.length<roundLibraryTotal){
+  if(!roundLibraryQuery.trim() && roundLibraryVisible>db.rounds.length && db.rounds.length<roundLibraryTotal){
     try{
       const more=await sb(`fortis_rounds?select=*&order=id.desc&limit=10&offset=${db.rounds.length}`);
       const known=new Set(db.rounds.map(r=>String(r.id)));
@@ -4077,7 +4079,7 @@ async function loadMoreRoundLibrary(){
       alert('無法載入更多回合：'+e.message);
     }
   }
-  renderSummary();
+  refreshRoundLibraryResults();
 }
 
 function renderPersonalCosts(){
@@ -4090,7 +4092,7 @@ function openPersonalRoundAmounts(roundId){
     getUserId:()=>currentUser?.id,playerName:getDashboardPlayerName(),api:sb,
     onSaved:()=>{if(currentPage==='costs')renderPersonalCosts();},
     getRound:async id=>{
-      const found=[...db.rounds,...(roundLibrarySearchResults||[])].find(r=>String(r.id)===id);
+      const found=db.rounds.find(r=>String(r.id)===id);
       if(found)return found;
       const rows=await sb(`fortis_rounds?id=eq.${id}&select=*`);if(!rows[0])throw Error('找不到回合');return rows[0];
     },
@@ -4101,21 +4103,22 @@ function renderRoundHistory(){
   let html=`<div class="card">
     <div class="summary-card-title"><h2>回合紀錄</h2><span class="premium-badge">PDF · 分享 · 回播</span></div>
     <div class="round-library-toolbar">
-      <input id="roundLibrarySearch" placeholder="搜尋標題、球場、組合或球員…" value="${adminEscapeHtml(roundLibraryQuery)}" oninput="setRoundLibraryQuery(this.value)">
+      <input id="roundLibrarySearch" placeholder="搜尋日期、標題、球場或球員…" value="${adminEscapeHtml(roundLibraryQuery)}" oninput="setRoundLibraryQuery(this.value)">
       <button class="btn2" onclick="setRoundLibraryQuery('')">清除</button>
-    </div>`;
-
-  if(roundLibrarySearching){
-    return html+'<div class="loading-box">正在搜尋全部回合…</div></div>';
-  }
-
-  const source=roundLibraryQuery?(roundLibrarySearchResults||[]):db.rounds;
-  const total=roundLibraryQuery?source.length:(roundLibraryTotal||db.rounds.length);
+    </div><div id="roundLibraryResults">${renderRoundLibraryResults()}</div></div>`;
+  return html;
+}
+function renderRoundLibraryResults(){
+  let html='';
+  if(roundLibrarySearching)return '<div class="loading-box">正在搜尋全部回合…</div>';
+  if(roundLibraryError)return '<p class="small">搜尋失敗，請重新搜尋。</p><button class="btn2" onclick="setRoundLibraryQuery(roundLibraryQuery)">重試</button>';
+  const source=roundLibraryQuery.trim()?(roundLibrarySearchResults||[]):db.rounds;
+  const total=roundLibraryQuery.trim()?source.length:(roundLibraryTotal||db.rounds.length);
   const rounds=source.slice(0,roundLibraryVisible);
 
-  if(!rounds.length)return html+'<p class="small">找不到符合的回合</p></div>';
+  if(!rounds.length)return html+'<p class="small">找不到符合的回合</p>';
 
-  html+=`<div class="small" style="margin:4px 0 10px">顯示 ${Math.min(rounds.length,total)} / ${total} 場${!roundLibraryQuery&&total>rounds.length?` · 尚有 ${total-rounds.length} 場`:''}</div>`;
+  html+=`<div class="small" style="margin:4px 0 10px">顯示 ${Math.min(rounds.length,total)} / ${total} 場${!roundLibraryQuery.trim()&&total>rounds.length?` · 尚有 ${total-rounds.length} 場`:''}</div>`;
   html+='<div class="round-library">';
   rounds.forEach(r=>{
     const fallback=[r.course_name,r.course_combo].filter(Boolean).join(' ')||'未命名回合';
@@ -4137,7 +4140,7 @@ function renderRoundHistory(){
   if(rounds.length<total){
     html+=`<button class="btn2" style="margin-top:12px" onclick="loadMoreRoundLibrary()">▼ 再載入 10 場</button>`;
   }
-  return html+'</div>';
+  return html;
 }
 async function adminRoundSecurity(sid,action='inspect'){
  if(currentProfile?.role!=='admin')return;
@@ -4482,10 +4485,13 @@ function adminBuildScanReview(){scanWizardBuildReview();}
 function adminSendScanToCourseManager(){closeScorecardImportWizard();showPage('admin');}
 async function adminSaveScannedCourse(){return scanWizardSave();}
 
-function historicalRoundData(roundId){
-  const rec=db.rounds.find(r=>String(r.id)===String(roundId));
+async function historicalRoundData(roundId){
+  const id=Number(roundId);
+  if(!Number.isSafeInteger(id)||id<=0)throw new Error('無效回合。');
+  const [records,scoreRows]=await Promise.all([sb('fortis_rounds?select=*&id=eq.'+id),loadPaged('hole_scores?select=*&round_id=eq.'+id+'&order=hole_number')]);
+  const rec=records[0];
   if(!rec)throw new Error('找不到這一回合。');
-  const scoreRows=db.scores.filter(s=>String(s.round_id)===String(roundId));
+  if(!scoreRows.length)throw new Error('這一回合沒有記分資料。');
   const players=Array.isArray(rec.players)&&rec.players.length?rec.players:[...new Set(scoreRows.map(s=>s.player_name))];
   if(!players.length)throw new Error('這一回合沒有球員資料。');
   let course=Array.isArray(rec.course_data)?rec.course_data:[];
@@ -4540,7 +4546,7 @@ function historicalDrawPlayerName(doc,name,x,y,w,h){
 }
 async function historicalCreateScorecardPdf(roundId){
   if(!window.jspdf?.jsPDF)throw new Error('PDF library has not loaded.');
-  const data=historicalRoundData(roundId),{jsPDF}=window.jspdf;
+  const data=await historicalRoundData(roundId),{jsPDF}=window.jspdf;
   const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
   try{const logo=await new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src='icon-192.png';});if(logo)doc.addImage(logo,'PNG',137,4,23,23);}catch(e){}
   doc.addImage(historicalDrawHeaderCanvas(data),'PNG',28,27,241,40);
@@ -5224,7 +5230,14 @@ let replayRoundObj = null;
 let replayCalc = null;
 
 async function replayRound(roundId) {
-  const roundRec = db.rounds.find(r => Number(r.id) === Number(roundId));
+  let roundRec;
+  try{
+    const id=Number(roundId);
+    if(!Number.isSafeInteger(id)||id<=0)throw new Error('無效回合。');
+    const rows=await sb('fortis_rounds?select=*&id=eq.'+id);
+    roundRec=rows[0];
+    if(!roundRec)throw new Error('找不到這一回合。');
+  }catch(e){alert('Replay error: '+e.message);return;}
 
   const { data, error } = await authClient
     .from('hole_scores')
