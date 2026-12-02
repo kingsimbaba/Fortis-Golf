@@ -4001,6 +4001,17 @@ let roundLibrarySearchTimer=null;
 let roundLibrarySearching=false;
 let roundLibraryError=false;
 let roundLibraryRequest=0;
+let roundLibraryYear=String(new Intl.DateTimeFormat('en',{timeZone:'Asia/Taipei',year:'numeric'}).format(new Date()));
+let roundLibraryYearsLoaded=false;
+function roundLibraryFiltered(){return !!roundLibraryQuery.trim()||roundLibraryYear!=='all';}
+function roundLibraryYearOptions(){
+  const current=Number(new Intl.DateTimeFormat('en',{timeZone:'Asia/Taipei',year:'numeric'}).format(new Date()));
+  const years=new Set([current,Number(roundLibraryYear),...Array.from({length:Math.max(1,current-2026+1)},(_,i)=>2026+i)]);
+  return '<option value="all"'+(roundLibraryYear==='all'?' selected':'')+'>全部年份</option>'+[...years].filter(Number.isFinite).sort((a,b)=>b-a).map(y=>'<option value="'+y+'"'+(String(y)===roundLibraryYear?' selected':'')+'>'+y+' 年</option>').join('');
+}
+function setRoundLibraryYear(v){roundLibraryYear=v;setRoundLibraryQuery(roundLibraryQuery);}
+function roundLibraryDateYear(r){return r.played_at?new Intl.DateTimeFormat('en',{timeZone:'Asia/Taipei',year:'numeric'}).format(new Date(r.played_at)):'';}
+function roundLibraryAccept(r,query,year){return (year==='all'||roundLibraryDateYear(r)===year)&&(!query||roundLibraryMatches(r,query));}
 
 async function fetchRoundLibraryTotal(){
   if(!SB.url||!SB.key) return db.rounds.length;
@@ -4031,11 +4042,11 @@ function setRoundLibraryQuery(v){
   const query=roundLibraryQuery.trim();
   roundLibraryError=false;
   roundLibrarySearchResults=null;
-  roundLibrarySearching=!!query;
+  roundLibrarySearching=roundLibraryFiltered();
   const input=document.getElementById('roundLibrarySearch');
   if(input&&input.value!==roundLibraryQuery)input.value=roundLibraryQuery;
   refreshRoundLibraryResults();
-  if(query)roundLibrarySearchTimer=setTimeout(()=>searchAllRoundHistory(query,request),300);
+  if(roundLibrarySearching)roundLibrarySearchTimer=setTimeout(()=>searchAllRoundHistory(query,request),300);
 }
 function roundLibraryMatches(r,query){
   const q=query.toLocaleLowerCase();
@@ -4053,9 +4064,11 @@ function roundLibraryMatches(r,query){
 }
 async function searchAllRoundHistory(query,request){
   try{
-    const rows=await loadPaged('fortis_rounds?select=id,round_name,course_name,course_combo,played_at,players,security_session_id&order=id.desc');
+    const year=roundLibraryYear;
+    const range=year==='all'?'':'&played_at=gte.'+encodeURIComponent(year+'-01-01T00:00:00+08:00')+'&played_at=lt.'+encodeURIComponent((Number(year)+1)+'-01-01T00:00:00+08:00');
+    const rows=await loadPaged('fortis_rounds?select=id,round_name,course_name,course_combo,played_at,players,security_session_id&order=id.desc'+range);
     if(request!==roundLibraryRequest)return;
-    roundLibrarySearchResults=rows.filter(r=>roundLibraryMatches(r,query));
+    roundLibrarySearchResults=rows.filter(r=>roundLibraryAccept(r,query,year));
   }catch(e){
     if(request!==roundLibraryRequest)return;
     console.error('Round search failed:',e);
@@ -4070,7 +4083,7 @@ async function searchAllRoundHistory(query,request){
 
 async function loadMoreRoundLibrary(){
   roundLibraryVisible+=10;
-  if(!roundLibraryQuery.trim() && roundLibraryVisible>db.rounds.length && db.rounds.length<roundLibraryTotal){
+  if(!roundLibraryFiltered() && roundLibraryVisible>db.rounds.length && db.rounds.length<roundLibraryTotal){
     try{
       const more=await sb(`fortis_rounds?select=*&order=id.desc&limit=10&offset=${db.rounds.length}`);
       const known=new Set(db.rounds.map(r=>String(r.id)));
@@ -4100,8 +4113,10 @@ function openPersonalRoundAmounts(roundId){
   });
 }
 function renderRoundHistory(){
+  if(!roundLibraryYearsLoaded){roundLibraryYearsLoaded=true; if(roundLibraryFiltered()){roundLibrarySearching=true;queueMicrotask(()=>setRoundLibraryQuery(roundLibraryQuery));}}
   let html=`<div class="card">
     <div class="summary-card-title"><h2>回合紀錄</h2><span class="premium-badge">PDF · 分享 · 回播</span></div>
+    <label for="roundLibraryYear">年份</label><select id="roundLibraryYear" onchange="setRoundLibraryYear(this.value)">${roundLibraryYearOptions()}</select>
     <div class="round-library-toolbar">
       <input id="roundLibrarySearch" placeholder="搜尋日期、標題、球場或球員…" value="${adminEscapeHtml(roundLibraryQuery)}" oninput="setRoundLibraryQuery(this.value)">
       <button class="btn2" onclick="setRoundLibraryQuery('')">清除</button>
@@ -4112,18 +4127,18 @@ function renderRoundLibraryResults(){
   let html='';
   if(roundLibrarySearching)return '<div class="loading-box">正在搜尋全部回合…</div>';
   if(roundLibraryError)return '<p class="small">搜尋失敗，請重新搜尋。</p><button class="btn2" onclick="setRoundLibraryQuery(roundLibraryQuery)">重試</button>';
-  const source=roundLibraryQuery.trim()?(roundLibrarySearchResults||[]):db.rounds;
-  const total=roundLibraryQuery.trim()?source.length:(roundLibraryTotal||db.rounds.length);
+  const source=roundLibraryFiltered()?(roundLibrarySearchResults||[]):db.rounds;
+  const total=roundLibraryFiltered()?source.length:(roundLibraryTotal||db.rounds.length);
   const rounds=source.slice(0,roundLibraryVisible);
 
   if(!rounds.length)return html+'<p class="small">找不到符合的回合</p>';
 
-  html+=`<div class="small" style="margin:4px 0 10px">顯示 ${Math.min(rounds.length,total)} / ${total} 場${!roundLibraryQuery.trim()&&total>rounds.length?` · 尚有 ${total-rounds.length} 場`:''}</div>`;
+  html+=`<div class="small" style="margin:4px 0 10px">顯示 ${Math.min(rounds.length,total)} / ${total} 場${!roundLibraryFiltered()&&total>rounds.length?` · 尚有 ${total-rounds.length} 場`:''}</div>`;
   html+='<div class="round-library">';
   rounds.forEach(r=>{
     const fallback=[r.course_name,r.course_combo].filter(Boolean).join(' ')||'未命名回合';
     const title=adminEscapeHtml((r.round_name||'').trim()||fallback);
-    const date=r.played_at?new Date(r.played_at).toLocaleDateString():'';
+    const date=r.played_at?new Date(r.played_at).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}):'';
     html+=`<div class="round-library-card">
       <div class="round-library-title">🏌️ ${title}</div>
       <div class="round-library-date">${adminEscapeHtml(date)}</div>
