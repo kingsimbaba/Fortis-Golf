@@ -653,7 +653,7 @@ function courseAdminName(c){
   if(!c) return '';
   return [c.display_name_zh,c.display_name_ja,c.display_name].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' / ')||c.course_name;
 }
-const APP_BUILD_VERSION='2026.12.02.04';
+const APP_BUILD_VERSION='2026.12.02.05';
 const errorMonitor=FortisErrorMonitor.create({version:APP_BUILD_VERSION,ready:()=>!!currentSession?.access_token,send:event=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);return sb('rpc/fortis_monitor_record',{method:'POST',body:JSON.stringify(event),signal:controller.signal}).finally(()=>clearTimeout(timer));}});
 let fortisUpdateReloading=false;
 
@@ -4812,7 +4812,8 @@ function renderProductionInfrastructureCard(){
       備份包含球場、球局、成績、球員、帳號對應及記分權限紀錄；不包含登入密碼、私人收支與上傳照片。驗證不會覆寫正式資料。
     </div>
   `;
-  root.append(card);
+  const overview=document.getElementById('adminDashboard')?.closest('.card');
+  if(overview)overview.after(card);else root.prepend(card);
   void loadErrorMonitor();
 
   updateLastSyncStatus();
