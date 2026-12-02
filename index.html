@@ -1967,7 +1967,7 @@ function requireRoundEditor(){
  alert('此回合已鎖定，或您不是本回合記分員。');return false;
 }
 function syncLiveRound(){
-  if(!round || roundActionPending) return Promise.resolve();
+  if(!round || roundActionPending || round.saveEnvelope || round.securityFinished) return Promise.resolve();
   if(!requireRoundEditor())return Promise.resolve();
   const syncTicket=roundSync.ticket();
   const secureUpload=FortisRoundSecurity.sync(sb,round);
@@ -2168,6 +2168,7 @@ function loadActiveRound(){
     const larryToggle=document.getElementById('countPar3Strokes');
     if(larryToggle) larryToggle.checked=round.larryMode;
     roundHole=data.roundHole||0;
+    roundSync.local(round.id);if(round.saveEnvelope)roundSync.pending();
     return true;
   }catch(e){
     return false;
