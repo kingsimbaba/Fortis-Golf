@@ -1,4 +1,4 @@
-const CACHE = 'fortis-golf-2026-12-02-error-monitoring';
+const CACHE = 'fortis-golf-2026-12-02-collapsible-admin';
 
 const ASSETS = [
   '/index.html',
