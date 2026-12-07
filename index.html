@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   
-<script src="/scripts/weather.js?v=2026.11.15.04"></script><link rel="stylesheet" href="/styles/weather.css?v=2026.11.15.02">
+<script src="/scripts/weather.js?v=2026.12.07.01"></script><link rel="stylesheet" href="/styles/weather.css?v=2026.12.07.01">
 <script src="/scripts/personal-round-amounts.js?v=2026.11.01.07"></script><link rel="stylesheet" href="/styles/personal-round-amounts.css?v=2026.11.01.07">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/error-monitor.js?v=2026.12.02.03"></script><script src="/scripts/sync-status.js?v=2026.12.02.02"></script><script src="/scripts/backup-validation.js?v=2026.12.02.02"></script><script src="/scripts/reliable-save.js?v=2026.12.02.01"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.01.01"></script><script src="/scripts/high-low.js?v=2026.12.01.01"></script><script src="/scripts/high-low-ui.js?v=2026.12.01.02"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
@@ -3241,7 +3241,7 @@ function renderHome(){
   <div class="card home-card home-last-round" id="homeLastRound"><div class="fg-section-heading"><h2>最近一場</h2></div>${last?`<div class="home-course"><div class="fg-eyebrow">Course · 球場</div><div class="profile-name">${adminEscapeHtml(last.title||'高爾夫回合')}</div><div class="small" style="margin-top:7px">${adminEscapeHtml(last.course)}${last.combo?` · ${adminEscapeHtml(last.combo)}`:''}</div></div><div class="home-round-result"><div class="score">${last.total}<span>桿</span></div><div class="small">${adminEscapeHtml(last.date||'')}</div></div>`:'<p class="fg-empty">尚無已儲存回合。</p>'}</div>
   <div class="card home-card full"><div class="fg-section-heading"><h2>最近五場成績</h2></div><div class="home-form">${rounds.slice(0,5).map((r,i)=>`<div class="home-form-item" id="homeRecentRound${i}"><b>${r.total}</b><div class="small">${adminEscapeHtml(r.date||'')}</div>${r.title?`<div class="small">${adminEscapeHtml(r.title)}</div>`:''}<div class="small home-form-course">${adminEscapeHtml(r.course)}${r.combo?` · ${adminEscapeHtml(r.combo)}`:''}</div></div>`).join('')||'<p class="fg-empty">尚無最近回合。</p>'}</div></div></div>`;
   if(currentProfile?.role==='admin')void refreshPlayerWarnings("homePlayerWarnings");
-  window.FortisWeather?.mount({courses:db.courses});
+  window.FortisWeather?.mount({courses:db.courses,playedCourses:rounds.map(r=>db.rounds.find(rec=>String(rec.id)===String(r.id))?.course_name).filter(Boolean)});
   const photoItems=rounds.slice(0,5).map((r,i)=>({
     code:db.rounds.find(rec=>String(rec.id)===String(r.id))?.course_name,
     element:document.getElementById('homeRecentRound'+i)

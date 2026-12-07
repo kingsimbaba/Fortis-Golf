@@ -1,7 +1,9 @@
-const CACHE = 'fortis-golf-2026-12-02-round-history-year';
+const CACHE = 'fortis-golf-2026-12-07-weather-picker';
 
 const ASSETS = [
   '/index.html',
+  '/scripts/weather.js?v=2026.12.07.01',
+  '/styles/weather.css?v=2026.12.07.01',
   '/scripts/error-monitor.js?v=2026.12.02.03',
   '/scripts/sync-status.js?v=2026.12.02.02',
   '/scripts/backup-validation.js?v=2026.12.02.02',
