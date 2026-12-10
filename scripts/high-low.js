@@ -19,6 +19,10 @@ function playOrder(r){return root.FortisGameModes.playingOrder(r);}
 function pairing(r,h){
  validate(r);const holes=playOrder(r),position=holes.indexOf(h);
  if(position<0)return null;
+ if(r.highLowPairingMethod==='666'){
+  const order=[[0,3,2,1],[0,3,1,2],[0,2,1,3]][Math.floor(position/6)];
+  return {order,team1:[order[0],order[3]],team2:[order[1],order[2]]};
+ }
  let order=[0,1,2,3].sort((a,b)=>r.initialRanks[a]-r.initialRanks[b]);
  for(let p=0;p<position;p++){
   const scores=r.scores[holes[p]];if(!scores.every(valid))return null;
