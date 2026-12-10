@@ -34,6 +34,8 @@ function pairingSetup(){
  const hl=selected.some(m=>G().isMode(m)),hlMethod=document.getElementById('highLowPairingMethod');
  toggle('highLowPairingSetup',!hl);if(!hl&&hlMethod)hlMethod.value='distance';
  const fixed=hl&&hlMethod?.value==='666';toggle('highLowFixedPartners',!fixed);
+ const anchor=document.getElementById('p0')?.value?.trim()||'第一位球員';
+ for(const [id,stage] of [['highLowPartnerFirstLabel','前六洞'],['highLowPartnerSecondLabel','中六洞']]){const label=document.getElementById(id);if(label)label.textContent=stage+'：'+anchor+' 的搭檔';}
  const first=document.getElementById('highLowPartnerFirst'),second=document.getElementById('highLowPartnerSecond');
  let partners=[1,2,3];
  if(fixed&&first&&second){

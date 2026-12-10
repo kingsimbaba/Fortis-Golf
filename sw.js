@@ -1,4 +1,4 @@
-const CACHE = 'fortis-golf-2026-12-10-666-partners';
+const CACHE = 'fortis-golf-2026-12-10-666-names';
 
 const ASSETS = [
   '/index.html',
@@ -11,7 +11,7 @@ const ASSETS = [
   '/scripts/round-security.js?v=2026.12.02.01',
   '/scripts/incremental-sync.js?v=2026.12.01.01',
   '/scripts/high-low.js?v=2026.12.10.03',
-  '/scripts/high-low-ui.js?v=2026.12.10.03',
+  '/scripts/high-low-ui.js?v=2026.12.10.04',
   '/scripts/game-modes.js?v=2026.12.10.03',
   '/scripts/personal-round-amounts.js?v=2026.11.01.07',
   '/styles/personal-round-amounts.css?v=2026.11.01.07',
