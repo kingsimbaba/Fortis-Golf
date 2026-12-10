@@ -28,7 +28,7 @@ function playingOrder(r){
  const first=[...new Set(saved.filter(h=>Number.isInteger(h)&&h>=0&&h<18))];
  return first.concat(base.filter(h=>!first.includes(h)));
 }
-function metadata(course){const m=course?.[0]||{};return {...(Array.isArray(m.playingOrder)?{playingOrder:m.playingOrder}:{}),gameMode:m.gameMode||'individual8421',separateGame:m.separateGame===true,vegasDraw:m.vegasDraw,vegasPairingMethod:m.vegasPairingMethod,...(m.highLowPairingMethod?{highLowPairingMethod:m.highLowPairingMethod}:{}),...(Array.isArray(m.selectedGames)?{selectedGames:MODES.filter(x=>m.selectedGames.includes(x))}:{})};}
+function metadata(course){const m=course?.[0]||{};return {...(Array.isArray(m.playingOrder)?{playingOrder:m.playingOrder}:{}),gameMode:m.gameMode||'individual8421',separateGame:m.separateGame===true,vegasDraw:m.vegasDraw,vegasPairingMethod:m.vegasPairingMethod,...(m.highLowPairingMethod?{highLowPairingMethod:m.highLowPairingMethod,...(m.highLowPartners?{highLowPartners:m.highLowPartners}:{})}:{}),...(Array.isArray(m.selectedGames)?{selectedGames:MODES.filter(x=>m.selectedGames.includes(x))}:{})};}
 function result(r,legacy){
  if(['highLowTotal','highLow'].includes(r.gameMode))return root.FortisHighLow.calculate(r);
  if(r.gameMode==='vegas'&&r.separateGame)return root.FortisVegas.calculate(r);

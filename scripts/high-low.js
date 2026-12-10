@@ -16,11 +16,17 @@ function validate(r){
 }
 function bonus(score,par){const d=score-par;return d<=-3?5:d===-2?3:d===-1?1:0;}
 function playOrder(r){return root.FortisGameModes.playingOrder(r);}
+function fixedPartners(first,second){
+ if(![1,2,3].includes(first)||![1,2,3].includes(second)||first===second)throw Error('請選擇兩位不同的六洞搭檔。');
+ return [first,second,[1,2,3].find(i=>i!==first&&i!==second)];
+}
 function pairing(r,h){
  validate(r);const holes=playOrder(r),position=holes.indexOf(h);
  if(position<0)return null;
  if(r.highLowPairingMethod==='666'){
-  const order=[[0,3,2,1],[0,3,1,2],[0,2,1,3]][Math.floor(position/6)];
+  const partners=r.highLowPartners??[1,2,3];
+  if(!Array.isArray(partners)||partners.length!==3||partners.join()!==fixedPartners(partners[0],partners[1]).join())throw Error('6-6-6 配對設定無效。');
+  const p=partners[Math.floor(position/6)],other=[1,2,3].filter(i=>i!==p),order=[0,other[1],other[0],p];
   return {order,team1:[order[0],order[3]],team2:[order[1],order[2]]};
  }
  let order=[0,1,2,3].sort((a,b)=>r.initialRanks[a]-r.initialRanks[b]);
@@ -45,6 +51,6 @@ function calculate(r){
  }
  return {totals,rows};
 }
-root.FortisHighLow={isMode,title,RULES,validate,bonus,playOrder,pairing,calculate};
+root.FortisHighLow={isMode,title,RULES,validate,bonus,playOrder,fixedPartners,pairing,calculate};
 if(typeof module!=='undefined')module.exports=root.FortisHighLow;
 })(typeof window==='undefined'?globalThis:window);

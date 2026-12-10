@@ -26,13 +26,24 @@ function pairingSetup(){
  const method=methodSelect?.value||'distance',drawing=soloVegas&&method==='draw';
  const toggle=(id,hidden)=>{const e=document.getElementById(id);if(e)e.hidden=hidden;};
  toggle('vegasDrawSetup',!soloVegas);toggle('vegasPairingChoice',!soloVegas);toggle('vegasManualPairing',!drawing);toggle('vegasDistanceNote',drawing);
- document.querySelectorAll('[data-driving-distance]').forEach(e=>{e.hidden=drawing;});
- const heading=document.getElementById('playerSetupHeading');if(heading)heading.textContent=drawing?'球員':'球員 + 第一洞開球距離';
+ const fixedOnly=selected.length>0&&selected.every(m=>G().isMode(m))&&document.getElementById('highLowPairingMethod')?.value==='666';
+ document.querySelectorAll('[data-driving-distance]').forEach(e=>{e.hidden=drawing||fixedOnly;});
+ const heading=document.getElementById('playerSetupHeading');if(heading)heading.textContent=(drawing||fixedOnly)?'球員':'球員 + 第一洞開球距離';
  const names=[0,1,2,3].map(i=>document.getElementById('p'+i)?.value?.trim()||'球員 '+(i+1));
  for(const id of ['vegasTeamA0','vegasTeamA1']){const select=document.getElementById(id);if(!select)continue;const value=select.value||'';select.innerHTML='<option value="">請選擇球員</option>'+names.map((name,i)=>`<option value="${i}">${esc(name)}</option>`).join('');select.value=value;}
  const hl=selected.some(m=>G().isMode(m)),hlMethod=document.getElementById('highLowPairingMethod');
  toggle('highLowPairingSetup',!hl);if(!hl&&hlMethod)hlMethod.value='distance';
- const preview=document.getElementById('highLowPairingPreview');if(preview)preview.textContent=hl&&hlMethod?.value==='666'?[[0,1,2,3],[0,2,1,3],[0,3,1,2]].map((p,i)=>`${i*6+1}–${i*6+6}：${names[p[0]]} + ${names[p[1]]} vs ${names[p[2]]} + ${names[p[3]]}`).join('；'):'';
+ const fixed=hl&&hlMethod?.value==='666';toggle('highLowFixedPartners',!fixed);
+ const first=document.getElementById('highLowPartnerFirst'),second=document.getElementById('highLowPartnerSecond');
+ let partners=[1,2,3];
+ if(fixed&&first&&second){
+  const a=[1,2,3].includes(Number(first.value))?Number(first.value):1;
+  const remaining=[1,2,3].filter(i=>i!==a),b=remaining.includes(Number(second.value))?Number(second.value):remaining[0];
+  first.innerHTML=[1,2,3].map(i=>`<option value="${i}">${esc(names[i])}</option>`).join('');first.value=String(a);
+  second.innerHTML=remaining.map(i=>`<option value="${i}">${esc(names[i])}</option>`).join('');second.value=String(b);
+  partners=G().fixedPartners(a,b);
+ }
+ const preview=document.getElementById('highLowPairingPreview');if(preview)preview.textContent=fixed?partners.map((p,i)=>`${i*6+1}–${i*6+6}：${names[0]} + ${names[p]} vs ${[1,2,3].filter(j=>j!==p).map(j=>names[j]).join(' + ')}`).join('；'):'';
  const a=[document.getElementById('vegasTeamA0')?.value,document.getElementById('vegasTeamA1')?.value],teamB=document.getElementById('vegasTeamB');
  if(teamB)teamB.textContent=a.every(v=>v!==''&&v!=null)&&a[0]!==a[1]?'第二隊：'+names.filter((_,i)=>!a.includes(String(i))).join(' + '):'第二隊：選好第一隊後顯示';
 }
@@ -51,7 +62,7 @@ function board(r,h){
  ${segmentHtml}<p><b>本洞配對：</b>${pair?pairs(pair):'請先完成之前各洞四人的桿數'}</p>
  ${position<17?`<p><b>下一洞（${holes[position+1]+1}）配對：</b>${next?pairs(next):'本洞完成後顯示'}</p>`:''}
  ${row?`<p>${names(row.team1)}：Low ${sign(row.low)} · High ${sign(row.high)}${total?' · Total '+sign(row.total):''} · 淨獎勵 ${sign(row.bonuses)} = 每人 ${sign(row.points)}<br>${names(row.team2)}：每人 ${sign(-row.points)}</p>`:'<p>完成本洞及之前各洞四人的桿數後計算。</p>'}
- <details><summary>規則與逐洞明細</summary><p>${fixed?'依球員輸入順序 A+B 對 C+D、A+C 對 B+D、A+D 對 B+C，每六洞依實際打球順序輪替。':'第一個打的洞依開球距離順序 1+4 對 2+3；之後依前洞桿數低到高排序，同桿保留前次順序。'}Low、High${total?'、Total':''} 各 1 點，平手 0 點。Birdie +1、Eagle +3、Albatross（含更低桿）+5；雙方逐人獎勵相減，隊友獎勵可疊加。</p>
+ <details><summary>規則與逐洞明細</summary><p>${fixed?'依開賽前指定的搭檔，每六洞依實際打球順序輪替。':'第一個打的洞依開球距離順序 1+4 對 2+3；之後依前洞桿數低到高排序，同桿保留前次順序。'}Low、High${total?'、Total':''} 各 1 點，平手 0 點。Birdie +1、Eagle +3、Albatross（含更低桿）+5；雙方逐人獎勵相減，隊友獎勵可疊加。</p>
  <div class="scroll"><table><thead><tr><th>洞</th><th>配對</th><th>Low</th><th>High</th>${total?'<th>Total</th>':''}<th>淨獎勵</th><th>第一隊每人</th></tr></thead><tbody>${holes.map(i=>{const v=result.rows[i];return `<tr><td>${i+1}</td><td>${v?pairs(v)+' · '+v.a.join('/')+' vs '+v.b.join('/'):'待完成'}</td><td>${v?sign(v.low):'—'}</td><td>${v?sign(v.high):'—'}</td>${total?'<td>'+(v?sign(v.total):'—')+'</td>':''}<td>${v?sign(v.bonuses):'—'}</td><td>${v?sign(v.points):'—'}</td></tr>`;}).join('')}</tbody></table></div></details>`;
 }
 function allBoards(r,h){return root.FortisGameModes.selected(r).map(mode=>`<section class="card" data-game-result="${mode}">${board(root.FortisGameModes.forMode(r,mode),h)}</section>`).join('');}
