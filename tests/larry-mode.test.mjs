@@ -43,13 +43,13 @@ test('Larry mode preserves odd-stroke start-hole-10 allocation',()=>{
   assert.equal(selected.filter(n=>n<=9).length,2);
 });
 
-test('round state is the single source of truth and is persisted',()=>{
-  assert.match(source,/larryMode:n>1&&document\.getElementById\('countPar3Strokes'\)\?\.checked===true/);
-  assert.match(source,/eligibleStrokeHoles\(r\.course,\+m\.strokes\|\|0,r\.startHoleIndex\|\|0,r\.larryMode===true\)/);
+test('new mode and version persisted; old mode remains compatible',()=>{
+  assert.match(source,/individualBonusVersion:2/);
+  assert.match(source,/individualBattleMode==="scorecard"/);
   assert.match(source,/let isLarryMode = r\.larryMode === true/);
-  assert.match(source,/round\.larryMode=round\.larryMode===true/);
-  assert.match(source,/larryToggle\.checked=round\.larryMode/);
-  assert.match(source,/\.\.\.h,larryMode:round\.larryMode===true/);
   assert.match(source,/larryMode:course\[0\]\?\.larryMode===true/);
+  const start=source.indexOf('function bonusForScore('), end=source.indexOf('function calcIndividual(',start);
+  const bonus=Function(source.slice(start,end)+';return bonusForScore')();
+  assert.deepEqual([bonus(1,3,2),bonus(2,4,2),bonus(3,5,2),bonus(4,5,2),bonus(2,5,2)],[5,4,3,1,10]);
+  assert.deepEqual([bonus(1,3),bonus(2,4),bonus(3,5)],[10,5,5]);
 });
-

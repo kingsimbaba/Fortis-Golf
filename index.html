@@ -10,7 +10,7 @@
   
 <script src="/scripts/weather.js?v=2026.12.07.01"></script><link rel="stylesheet" href="/styles/weather.css?v=2026.12.07.01">
 <script src="/scripts/personal-round-amounts.js?v=2026.11.01.07"></script><link rel="stylesheet" href="/styles/personal-round-amounts.css?v=2026.11.01.07">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/error-monitor.js?v=2026.12.02.03"></script><script src="/scripts/sync-status.js?v=2026.12.02.02"></script><script src="/scripts/backup-validation.js?v=2026.12.02.02"></script><script src="/scripts/reliable-save.js?v=2026.12.02.01"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.01.01"></script><script src="/scripts/high-low.js?v=2026.12.01.01"></script><script src="/scripts/high-low-ui.js?v=2026.12.01.02"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/error-monitor.js?v=2026.12.02.03"></script><script src="/scripts/sync-status.js?v=2026.12.02.02"></script><script src="/scripts/backup-validation.js?v=2026.12.02.02"></script><script src="/scripts/reliable-save.js?v=2026.12.10.01"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.01.01"></script><script src="/scripts/high-low.js?v=2026.12.01.01"></script><script src="/scripts/high-low-ui.js?v=2026.12.01.02"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -613,13 +613,8 @@ th{color:var(--muted)}
 </select><h2 id="playerSetupHeading">球員 + 第一洞開球距離</h2><div class="grid4" id="playerInputs"></div><div class="grid" style="margin-top:12px"><button class="btn2" onclick="loadLastGroup()">載入上一場</button><button class="btn2" onclick="renderMatchups()">載入個人對戰</button><button onclick="startRound()">開始回合</button></div><p class="small"><span id="gameModeNote">可同時勾選四種玩法；只輸入一次桿數，各玩法分開計分，個人對戰只計算一次。</span></p></div>
 <div class="card" id="individualMatchupCard"><h2>個人對戰</h2><label class="toggle">
   <input type="checkbox" id="useIndividualMatchups" checked onchange="toggleIndividualMatchups(this.checked)">
-  Par 3 最後讓
-  <br>
-
-</label><label class="toggle">
-  <input type="checkbox" id="countPar3Strokes">
-  按照球場 Handicap
-</label><p class="small">勾選按照球場 Handicap 時，依球場差點順序讓桿；否則 Par 3 最後讓。取消第一個勾選則關閉個人對戰。</p><div id="matchupSetup" class="small">請先輸入球員，然後點選載入個人對戰。</div></div></section>
+  啟用個人對戰
+</label><label for="countPar3Strokes">個人對戰模式</label><select id="countPar3Strokes"><option value="standard">Par 3 最後算</option><option value="scorecard">球場規定</option><option value="scorecardNoBonus">球場規定不算鳥跟鷹</option></select><p class="small">僅影響個人對戰。前兩種模式計算博蒂、老鷹及信天翁獎勵。</p><div id="matchupSetup" class="small">請先輸入球員，然後點選載入個人對戰。</div></div></section>
 <section id="scorePage" class="page hidden"><div id="scoreContent"></div></section><section id="liveViewer" class="page hidden">
   <div id="liveViewerContent"></div>
 </section><section id="costs" class="page hidden"><div id="personalCostsContent"></div></section><section id="summary" class="page hidden"><div id="summaryContent"></div></section><section id="data" class="page hidden"><div class="card"><h2>資料庫</h2><button class="btn2" onclick="forceFullSync(this)">重新同步資料</button><div id="dataView" class="small" style="margin-top:10px"></div></div></section><section id="admin" class="page hidden"><div id="adminContent"></div><details class="card admin-panel"><summary>球場照片</summary><div id="coursePhotosAdmin" class="card"></div></details></section></div>
@@ -2177,7 +2172,7 @@ function loadActiveRound(){
       );
     }
     const larryToggle=document.getElementById('countPar3Strokes');
-    if(larryToggle) larryToggle.checked=round.larryMode;
+    if(larryToggle) larryToggle.value=round.individualBattleMode||(round.larryMode?"scorecardNoBonus":"standard");
     roundHole=data.roundHole||0;
     roundSync.local(round.id);if(round.saveEnvelope)roundSync.pending();
     return true;
@@ -2242,7 +2237,9 @@ let selected組合=
     players:currentPlayers(),
     initialRanks:ranks,
     matchups:n===1?[]:readMatchups(),
-    larryMode:n>1&&document.getElementById('countPar3Strokes')?.checked===true,
+    larryMode:n>1&&document.getElementById('countPar3Strokes')?.value==='scorecardNoBonus',
+    individualBattleMode:n>1?(document.getElementById('countPar3Strokes')?.value||'standard'):'standard',
+    individualBonusVersion:2,
     course:course.map(h=>({...h,individualStrokeRuleVersion:2})),
     scores:Array.from({length:18},()=>Array(currentPlayers().length).fill('')),
     putts:Array.from({length:18},()=>Array(currentPlayers().length).fill(2)),
@@ -2391,7 +2388,13 @@ function eligibleStrokeHoles(course,n,startHoleIndex=0,larryMode=false){
 
   return selected.map(h => h.roundHole);
 }
-function bonusForScore(score,par){
+function bonusForScore(score,par,version){
+  if(version===2){
+    const diff=Number(score)-Number(par);
+    if(diff<=-3)return 10;
+    if(diff===-2)return ({3:5,4:4,5:3})[Number(par)]??5;
+    return diff===-1?1:0;
+  }
   let diff=score-par;
   if(par===3 && score===1) return 10;
   if(diff<=-3) return 10;
@@ -2406,7 +2409,7 @@ function calcIndividual(r){
 
     let ai=r.players.indexOf(m.a),
         bi=r.players.indexOf(m.b),
-        strokeHoles=eligibleStrokeHoles(r.course,+m.strokes||0,r.startHoleIndex||0,r.larryMode===true),
+        strokeHoles=eligibleStrokeHoles(r.course,+m.strokes||0,r.startHoleIndex||0,r.larryMode===true||r.individualBattleMode==="scorecard"),
         match=0,
         bonusA=0,
         bonusB=0,
@@ -2432,8 +2435,8 @@ function calcIndividual(r){
       let isLarryMode = r.larryMode === true;
 
 if(!isLarryMode){
-  bonusA+=bonusForScore(+sa,hole.par);
-  bonusB+=bonusForScore(+sb,hole.par);
+  bonusA+=bonusForScore(+sa,hole.par,r.individualBonusVersion);
+  bonusB+=bonusForScore(+sb,hole.par,r.individualBonusVersion);
 }
     }
 
@@ -3010,7 +3013,7 @@ if(lastPlayedHole<0){alert('No scores entered yet.');return;}
 if(round.tournament){try{await flushTournamentSync();}catch(e){throw Error(FortisTournament.errorMessage(e));}}
 const completedRound=JSON.parse(JSON.stringify(round));
 const priorScores=[...db.scores];
-let persistedCourseData=round.course.map(h=>({...h,...(round.playingOrder?{playingOrder:round.playingOrder}:{}),larryMode:round.larryMode===true,...(round.selectedGames||round.separateGame||['highLowTotal','highLow'].includes(round.gameMode)?{gameMode:round.gameMode,separateGame:round.separateGame===true,vegasDraw:round.vegasDraw,vegasPairingMethod:round.vegasPairingMethod,...(round.selectedGames?{selectedGames:round.selectedGames}:{})}:{} )}));
+let persistedCourseData=round.course.map(h=>({...h,...(round.playingOrder?{playingOrder:round.playingOrder}:{}),larryMode:round.larryMode===true,...(round.individualBonusVersion===2?{individualBattleMode:round.individualBattleMode,individualBonusVersion:2}:{}),...(round.selectedGames||round.separateGame||['highLowTotal','highLow'].includes(round.gameMode)?{gameMode:round.gameMode,separateGame:round.separateGame===true,vegasDraw:round.vegasDraw,vegasPairingMethod:round.vegasPairingMethod,...(round.selectedGames?{selectedGames:round.selectedGames}:{})}:{} )}));
 let round_id;
 if(round.reliableSaveVersion===1){
  if(!round.saveEnvelope)round.saveEnvelope=FortisReliableSave.build(round,activeSeason,calcIndividual,nextGive,FortisGameModes);
@@ -3168,7 +3171,7 @@ function buildSavedRoundForDashboard(rec){
     players,
     initialRanks:Array.isArray(rec.initial_ranks)?rec.initial_ranks:players.map((_,i)=>i+1),
     startHoleIndex:+rec.start_hole_index||0,
-    larryMode:course[0]?.larryMode===true,
+    larryMode:course[0]?.larryMode===true,individualBattleMode:course[0]?.individualBattleMode,individualBonusVersion:course[0]?.individualBonusVersion,
     ...FortisGameModes.metadata(course),
     course,
     scores:Array.from({length:18},()=>Array(players.length).fill(''))
@@ -4518,7 +4521,7 @@ async function historicalRoundData(roundId){
   }
   const scores=Array.from({length:18},()=>Array(players.length).fill(''));
   scoreRows.forEach(x=>{const h=(+x.hole_number||1)-1,i=players.indexOf(x.player_name);if(h>=0&&h<18&&i>=0)scores[h][i]=+x.gross_score;});
-  const reconstructed={...FortisGameModes.metadata(course),players,initialRanks:rec.initial_ranks||players.map((_,i)=>i+1),startHoleIndex:rec.start_hole_index||0,larryMode:course[0]?.larryMode===true,course,scores};
+  const reconstructed={...FortisGameModes.metadata(course),players,initialRanks:rec.initial_ranks||players.map((_,i)=>i+1),startHoleIndex:rec.start_hole_index||0,larryMode:course[0]?.larryMode===true,individualBattleMode:course[0]?.individualBattleMode,individualBonusVersion:course[0]?.individualBonusVersion,course,scores};
   const fortis=FortisGameModes.result(reconstructed,calcFortis).totals;
   const courseRec=db.courses.find(c=>c.course_name===rec.course_name);
   const comboRec=db.course_combos.find(c=>c.parent_course_code===rec.course_name&&c.combo_code===rec.course_combo);
