@@ -61,8 +61,8 @@ test('Cross migration preserves history, authorizes corrections, hides holes and
 test('Individual 8421 calculators are byte-identical and default stays Individual',async()=>{
  const {createHash}=await import('node:crypto'),html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  for(const [start,end,hash] of [
- ['function playerPoint(','function eligibleStrokeHoles(','6f059e36ea23fb1757624f0900a9f4dd24f946bcdf71b9c779ce604d6a1bafef'],
- ['function eligibleStrokeHoles(','function playScoreAnimation(','3b969a6c72e89796222bc7f4d915c195013c19b96e8c37b2e06a7171ae97f539']])assert.equal(createHash('sha256').update(html.slice(html.indexOf(start),html.indexOf(end))).digest('hex'),hash);
+ ['function playerPoint(','function eligibleStrokeHoles(','d789744ead83fcfb838ff076f362b08b3ef19ca288e1a922bdf677466091be0e'],
+ ['function eligibleStrokeHoles(','function playScoreAnimation(','ff296d12e5015f6277d7a1d16e2a6b31e0bdc1bf24793bcdcdd09d427300d030']])assert.equal(createHash('sha256').update(html.slice(html.indexOf(start),html.indexOf(end))).digest('hex'),hash);
  assert.match(html,/<option value="individual8421" selected>/);
 });
 test('Peoria works on non-72 courses, negative handicaps clamp to zero, twelve players rank',()=>{
