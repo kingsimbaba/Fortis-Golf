@@ -646,7 +646,7 @@ th{color:var(--muted)}
     <details id="setupPairing" open><summary>開球順序 <span id="setupPairingSummary"></span></summary><div id="vegasDrawSetup" hidden><div id="vegasPairingChoice"><label for="vegasPairingMethod">Vegas 第一洞配對方式</label><select id="vegasPairingMethod" onchange="FortisHighLowUI.pairingSetup()"><option value="distance" selected>開球距離</option><option value="draw">抽籤（手動配對）</option></select></div><div id="vegasManualPairing" hidden><p>抽籤後選擇第一隊的兩位球員，另外兩位自動成為第二隊。</p><label for="vegasTeamA0">第一隊 · 球員 1</label><select id="vegasTeamA0" onchange="FortisHighLowUI.pairingSetup()"><option value="">請選擇球員</option></select><label for="vegasTeamA1">第一隊 · 球員 2</label><select id="vegasTeamA1" onchange="FortisHighLowUI.pairingSetup()"><option value="">請選擇球員</option></select><p id="vegasTeamB" aria-live="polite">第二隊：選好第一隊後顯示</p><p class="small">抽籤僅適用 Vegas 單獨玩法，不需再填開球距離。</p></div><p id="vegasDistanceNote">依下方開球距離順序 1+4 對 2+3，不需抽籤。</p></div><div id="highLowPairingSetup" hidden><label for="highLowPairingMethod">High-Low / High-Low-Total 配對方式</label><select id="highLowPairingMethod" onchange="FortisHighLowUI.pairingSetup()"><option value="distance">距離＋桿數配對（預設）</option><option value="666">6-6-6（每六洞換搭檔）</option></select><div id="highLowFixedPartners" hidden><label id="highLowPartnerFirstLabel" for="highLowPartnerFirst">前六洞：第一位球員的搭檔</label><select id="highLowPartnerFirst" onchange="FortisHighLowUI.pairingSetup()"><option value="1">球員 B</option><option value="2">球員 C</option><option value="3">球員 D</option></select><label id="highLowPartnerSecondLabel" for="highLowPartnerSecond">中六洞：第一位球員的搭檔</label><select id="highLowPartnerSecond" onchange="FortisHighLowUI.pairingSetup()"><option value="2">球員 C</option><option value="3">球員 D</option></select><p class="small">後六洞搭檔自動安排。</p></div><div id="highLowPairingPreview" class="small" aria-live="polite"></div></div><div id="setupDrivingRanks"></div></details>
   </div>
   <div id="dbStatus" class="small">連線中…</div>
-  <div class="setup-start"><button type="button" onclick="startRound()">開始回合</button></div>
+  <div class="setup-start"><button type="button" onclick="startRoundFromSetup()">開始回合</button></div>
 </section>
 <section id="scorePage" class="page hidden"><div id="scoreContent"></div></section><section id="liveViewer" class="page hidden">
   <div id="liveViewerContent"></div>
@@ -2242,6 +2242,19 @@ function clearActiveRound(){
 }
 function validFortisPlayerName(value){const name=String(value??'').normalize('NFKC').trim();return !!name&&!/^(?:球員|玩家|player|guest)\s*\d+$/i.test(name);}
 function requireFortisPlayerNames(names){if(!Array.isArray(names)||!names.length||names.some(n=>!validFortisPlayerName(n))){alert('請輸入每位球員的真實姓名或暱稱，不可使用預設球員名稱。');return false;}if(new Set(names.map(n=>n.normalize('NFKC').trim().toLowerCase())).size!==names.length){alert('同一回合的球員姓名不可重複。');return false;}return true;}
+function startRoundFromSetup(){
+  if(roundActionPending || !requireFortisPlayerNames(currentPlayers()))return;
+  const picker=document.getElementById('roundStartHole');
+  const answer=prompt('從第幾洞開始？（1–18）',String(Number(picker.value)+1));
+  if(answer===null)return;
+  const hole=answer.normalize('NFKC').trim();
+  if(!/^(?:[1-9]|1[0-8])$/.test(hole)){
+    alert('請輸入 1 到 18 的整數。');
+    return;
+  }
+  picker.value=String(Number(hole)-1);
+  return startRound();
+}
 async function startRound(){
   const previousRound=round;
   if(!requireFortisPlayerNames(currentPlayers()))return;

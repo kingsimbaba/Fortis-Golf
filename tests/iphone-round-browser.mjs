@@ -17,7 +17,7 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
  const course={id:1,course_name:'TEST2027',display_name:'January Course',country:'Taiwan'};
  const holes=Array.from({length:18},(_,i)=>({id:i+1,course_id:1,hole_number:i+1,par:4,handicap_index:i+1,stroke_eligible:true}));
- let receipt,attempts=0,logins=0;
+ let receipt,attempts=0,logins=0,starts=0,cancelStart=true;
  await context.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url()),path=url.pathname;
   if(url.hostname==='cdn.jsdelivr.net'&&path==='/npm/@supabase/supabase-js@2'){
@@ -33,7 +33,7 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
   if(path.startsWith('/rest/v1/')){
    assert.equal(req.headers().authorization,'Bearer '+token);
    const body=req.postDataJSON();
-   if(path.endsWith('/fortis_round_command'))return route.fulfill({json:{creator_id:user.id}});
+   if(path.endsWith('/fortis_round_command')){if(body.action==='start')starts++;return route.fulfill({json:{creator_id:user.id}});}
    if(path.endsWith('/fortis_sync_changes'))return route.fulfill({json:{cursor:'1',changes:[]}});
    if(path.endsWith('/fortis_save_round')){
     attempts++; if(attempts===1){receipt=body;return route.fulfill({status:503,body:'Simulated response loss'});}
@@ -54,7 +54,13 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  });
  const page=await context.newPage();page.setDefaultTimeout(10000);
  const dialogs=[],errors=[];
- page.on('dialog',async d=>{dialogs.push(d.message());await d.accept();});
+ page.on('dialog',async d=>{
+  dialogs.push(d.message());
+  if(d.type()==='prompt'){
+   if(cancelStart)await d.dismiss();
+   else await d.accept(String(first+1));
+  }else await d.accept();
+ });
  page.on('pageerror',e=>errors.push(String(e)));
  await page.goto(origin);
  await page.locator('[id="auth電子郵件"]').fill(user.email);
@@ -62,7 +68,7 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  await page.locator('button[onclick="signInUser()"]').click();
  const homeStart=page.locator('button[onclick="openNewRoundFromHome()"]');
  await homeStart.waitFor();
- const submit=page.locator('button[onclick="startRound()"]');
+ const submit=page.locator('button[onclick="startRoundFromSetup()"]');
  assert.equal(await submit.count(),1);
  assert.equal(await submit.isVisible(),false,'Start Round must not cover the home screen');
  assert.equal(await submit.evaluate(e=>e.closest('.page')?.id),'setup');
@@ -79,7 +85,7 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  assert.equal(await page.locator('#setupOrder [data-driving-distance]').count(),4);
  assert.notEqual(await submit.evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
  await page.locator('#course').selectOption('TEST2027');
- await page.locator('#roundStartHole').selectOption(String(first));
+ await page.locator('#roundStartHole').selectOption(String((first+1)%18));
  assert.equal(await page.locator('#roundStartHole option').count(),18);
  await page.locator('#gameChoices').locator('..').locator('summary').tap();
  for(const game of all)await page.locator(`[data-game-choice][value=${game}]`).setChecked(selected.includes(game));
@@ -103,7 +109,12 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  else assert.equal(await page.locator('#setupOrder [data-driving-distance]:visible').count(),0);
  await page.locator('#roundNote').evaluate(e=>{for(let p=e.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;});
  await page.locator('#roundNote').fill('2027 '+label);
- await page.locator('button[onclick="startRound()"]').tap();
+ await submit.tap();
+ assert.match(dialogs.at(-1),/從第幾洞開始/);
+ assert.equal(await page.evaluate(()=>round),null);
+ assert.equal(starts,0);
+ cancelStart=false;
+ await submit.tap();
  await page.locator('#highLowScore0').waitFor();
  const muted=()=>page.evaluate(()=>{playScoreAnimation=()=>Promise.resolve();});
  await muted();
@@ -133,7 +144,7 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  await page.locator('button[onclick="FortisHighLowUI.save()"]').tap();
  await page.waitForFunction(()=>round===null);
  await page.locator('#roundAchievementOverlay').getByRole('button',{name:'完成',exact:true}).tap();
- assert.equal(attempts,2);assert.equal(logins,1);
+ assert.equal(attempts,2);assert.equal(logins,1);assert.equal(starts,1);
  assert.equal(receipt.payload.scores.length,72);
  assert.equal(receipt.payload.scores[first*4].putts,1);
  assert.deepEqual(receipt.payload.round.course_data[0].playingOrder,order);

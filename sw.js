@@ -1,4 +1,4 @@
-const CACHE = 'fortis-golf-2026-12-15-setup-order';
+const CACHE = 'fortis-golf-2026-12-15-start-hole-prompt';
 
 const ASSETS = [
   '/index.html',
