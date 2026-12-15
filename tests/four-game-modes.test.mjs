@@ -1,3 +1,27 @@
+import {createRequire as securityRequire} from 'node:module';
+const Security=securityRequire(import.meta.url)('../scripts/round-security.js');
+// Legacy save fixtures use the real permission predicate; no production bypass.
+function wireSecurity(ctx){
+ const original=ctx.sb;
+ ctx.FortisRoundSecurity=Security;
+ ctx.currentUser??={id:'owner'};
+ ctx.currentProfile??={role:'player'};
+ ctx.pendingLiveSyncs=new Set();
+ ctx.errorMonitor={report(){}};
+ ctx.requireRoundEditor=()=>Security.canEdit(ctx.round,ctx.currentUser.id,ctx.currentProfile.role==='admin');
+ ctx.requireFortisPlayerNames=names=>Array.isArray(names)&&names.length>0&&new Set(names).size===names.length&&names.every(n=>typeof n==='string'&&n.trim());
+ return ctx;
+}
+function wireStart(ctx){
+ wireSecurity(ctx);
+ ctx.round??=null;
+ ctx.sb=async(path,opts)=>{
+  assert.equal(path,'rpc/fortis_round_command');
+  const body=JSON.parse(opts.body);assert.equal(body.action,'start');
+  assert.equal(body.payload.reliableSaveVersion,1);
+  return {creator_id:ctx.currentUser.id};
+ };
+}
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -8,7 +32,7 @@ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),ui=read
 const slice=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b));
 const modes=['individual8421','vegas','highLowTotal','highLow'];
 const fixture=mode=>({id:123,gameMode:mode,separateGame:mode==='vegas',standaloneId:'test-round',players:['Paul','Davie','Nick','Ralf'],initialRanks:[1,2,3,4],vegasDraw:[1,2,3,4],startHoleIndex:0,courseName:'TEST',matchups:[{id:17,a:'Paul',b:'Davie',giver:'Paul',receiver:'Davie',strokes:2,active:true}],larryMode:false,course:Array.from({length:18},(_,i)=>({par:4,hcp:i+1,roundHole:i+1,strokeEligible:true})),scores:Array.from({length:18},()=>[3,5,4,4]),putts:Array.from({length:18},()=>[1,2,3,2])});
-function context(r){const boxes={},ctx={round:r,roundHole:0,roundActionPending:false,FortisGameModes:M,FortisHighLow:H,FortisVegas:V,adminEscapeHtml:String,document:{getElementById:id=>boxes[id]??={innerHTML:''},querySelectorAll:()=>[]},saveActiveRound(){},alert(){},currentUser:{id:'owner'}};ctx.window=ctx;vm.createContext(ctx);vm.runInContext(slice('function eligibleStrokeHoles(','function playScoreAnimation('),ctx);vm.runInContext(slice('function individualHtml(){','function buildUnluckyTrend('),ctx);vm.runInContext(slice('function vegasLiveScoreboardHtml(','function vegasScoreboardHtml('),ctx);vm.runInContext(ui,ctx);return {ctx,boxes};}
+function context(r){const boxes={},ctx={round:r,roundHole:0,roundActionPending:false,FortisGameModes:M,FortisHighLow:H,FortisVegas:V,adminEscapeHtml:String,document:{getElementById:id=>boxes[id]??={innerHTML:''},querySelectorAll:()=>[]},saveActiveRound(){},alert(){},currentUser:{id:'owner'}};ctx.window=ctx;wireSecurity(ctx);ctx.crypto??={randomUUID:()=> 'fixture-snapshot'};vm.createContext(ctx);vm.runInContext(slice('function eligibleStrokeHoles(','function playScoreAnimation('),ctx);vm.runInContext(slice('function individualHtml(){','function buildUnluckyTrend('),ctx);vm.runInContext(slice('function vegasLiveScoreboardHtml(','function vegasScoreboardHtml('),ctx);vm.runInContext(ui,ctx);return {ctx,boxes};}
 test('menu offers four independent checkboxes with only 8421 checked by default',()=>{
  const choices=html.match(/<fieldset id="gameChoices"[\s\S]*?<\/fieldset>/)[0];assert.equal((choices.match(/data-game-choice/g)||[]).length,4);assert.equal((choices.match(/ checked /g)||[]).length,1);assert.match(choices,/value="individual8421" checked/);assert.match(choices,/可複選/);
 });
@@ -86,13 +110,13 @@ test('retry after last game snapshot failure preserves IDs and never repeats pre
  for(const path of ['fortis_rounds','hole_scores','matchups?id=eq.17','matchup_history'])assert.equal(writes.filter(w=>w.path===path).length,1,path);
  assert.equal(writes.filter(w=>w.path.startsWith('golf_vegas_rounds')).length,1);assert.equal(writes.filter(w=>w.data.game_kind==='highLowTotal').length,1);assert.equal(writes.filter(w=>w.data.game_kind==='highLow').length,2);
 });
-test('actual round setup starts every selected combination, validates no games, and uses driving distance when Vegas is selected with other games',()=>{
+test('actual round setup starts every selected combination, validates no games, and uses driving distance when Vegas is selected with other games',async()=>{
  for(const games of [...combinations,[]]){
   const choices=modes.map(m=>({value:m,checked:games.includes(m)})),elements={gameMode:{value:'individual8421'},playerCount:{value:'4'},vegasDrawSetup:{},individualMatchupCard:{},useIndividualMatchups:{checked:true},course:{value:'TEST'},comboBox:{classList:{contains:()=>true}},roundNote:{value:'Test'},countPar3Strokes:{checked:true},enableCrossGroup:{checked:false},matchupSetup:{querySelector:()=>true}};
   [1,2,3,4].forEach((v,i)=>{elements['r'+i]={value:String(v)};elements['vegasDraw'+i]={value:String(5-v)};});
   const errors=[],{ctx}=context(null);Object.assign(ctx,{document:{getElementById:id=>elements[id],querySelectorAll:()=>choices},currentPlayers:()=>['A','B','C','D'],buildCourse:()=>Array.from({length:18},()=>({par:4})),readMatchups:()=>[{active:true,a:'A',b:'B'}],crypto:{randomUUID:()=> 'new-game'},alert:m=>errors.push(m),prompt:()=> '10',saveRecentCourse(){},syncLiveRound(){},renderScore(){},showPage(){}});
   ctx.FortisHighLowUI.setup();assert.equal(elements.vegasDrawSetup.hidden,!(games.length===1&&games[0]==='vegas'));
-  vm.runInContext(slice('function startRound(){','function playerPoint('),ctx);ctx.startRound();
+  wireStart(ctx);vm.runInContext(slice('async function startRound(){','function playerPoint('),ctx);await ctx.startRound();
   if(!games.length){assert.equal(ctx.round,null);assert.equal(errors.length,1);continue;}
   assert.deepEqual(Array.from(ctx.round.selectedGames),games);assert.equal(ctx.round.gameMode,games[0]);assert.equal(ctx.round.matchups.length,1);assert.equal(ctx.round.startHoleIndex,games.includes('vegas')?0:9);assert.equal(errors.length,0);
   if(games.includes('vegas'))assert.deepEqual(Array.from(ctx.round.vegasDraw),[1,2,3,4]);
