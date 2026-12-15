@@ -90,9 +90,9 @@ test('every master record remains selectable, including grouped, inactive and un
 
 test('course master loader reads beyond API row limits and does not accept partial failures',async()=>{
  const source=readFileSync(new URL('../index.html',import.meta.url),'utf8');
- assert.match(source,/db.courses=await loadPaged\('courses\?select=\*&order=id'\)/);
- assert.match(source,/db.course_combos=await loadPaged\('course_combos\?select=\*&order=id'\)/);
- const fn=source.slice(source.indexOf('async function loadPaged('),source.indexOf('async function loadAll('));
+ assert.match(source,/fortisIncrementalSync\.load\(currentUser\?\.id\|\|'',sb,loadPaged\)/);
+ assert.match(source,/db\.courses=synced\.courses;db\.holes=synced\.holes;db\.course_combos=synced\.course_combos/);
+ const fn=source.slice(source.indexOf('async function loadPaged('),source.indexOf('const fortisIncrementalSync='));
  const rows=Array.from({length:2107},(_,id)=>({id})); const calls=[];
  const ctx=vm.createContext({sb:async path=>{calls.push(path);const offset=+path.match(/offset=(\d+)/)[1];return rows.slice(offset,offset+1000);}});
  vm.runInContext(fn,ctx);const loaded=await ctx.loadPaged('courses?select=*&order=id');
