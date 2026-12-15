@@ -1,3 +1,27 @@
+import {createRequire as securityRequire} from 'node:module';
+const Security=securityRequire(import.meta.url)('../scripts/round-security.js');
+// Legacy save fixtures use the real permission predicate; no production bypass.
+function wireSecurity(ctx){
+ const original=ctx.sb;
+ ctx.FortisRoundSecurity=Security;
+ ctx.currentUser??={id:'owner'};
+ ctx.currentProfile??={role:'player'};
+ ctx.pendingLiveSyncs=new Set();
+ ctx.errorMonitor={report(){}};
+ ctx.requireRoundEditor=()=>Security.canEdit(ctx.round,ctx.currentUser.id,ctx.currentProfile.role==='admin');
+ ctx.requireFortisPlayerNames=names=>Array.isArray(names)&&names.length>0&&new Set(names).size===names.length&&names.every(n=>typeof n==='string'&&n.trim());
+ return ctx;
+}
+function wireStart(ctx){
+ wireSecurity(ctx);
+ ctx.round??=null;
+ ctx.sb=async(path,opts)=>{
+  assert.equal(path,'rpc/fortis_round_command');
+  const body=JSON.parse(opts.body);assert.equal(body.action,'start');
+  assert.equal(body.payload.reliableSaveVersion,1);
+  return {creator_id:ctx.currentUser.id};
+ };
+}
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -41,7 +65,7 @@ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),ui=read
 function uiHarness(mode='highLow'){
  const r=fixture(mode);r.scores=Array.from({length:18},()=>[3,5,4,4]);const writes=[],alerts=[],storage=[],boxes={};
  const ctx={FortisHighLow:G,FortisGameModes:M,round:r,roundHole:0,currentUser:{id:'owner'},roundActionPending:false,crypto:{randomUUID:()=> 'stable-test'},document:{getElementById:id=>boxes[id]??=( {innerHTML:''}),querySelectorAll:()=>[]},saveActiveRound:()=>storage.push('saved'),clearActiveRound:()=>storage.push('cleared'),showPage:()=>{},alert:m=>alerts.push(m),sb:async(path,opts)=>{writes.push({path,data:JSON.parse(opts.body)});return [{id:42}];},loadPaged:async path=>{writes.push({path});return [];}};
- ctx.window=ctx;vm.createContext(ctx);vm.runInContext(ui,ctx);return {ctx,writes,alerts,storage,r,boxes};
+ ctx.window=ctx;wireSecurity(ctx);vm.createContext(ctx);vm.runInContext(ui,ctx);return {ctx,writes,alerts,storage,r,boxes};
 }
 test('each selected game saves gross statistics, battles and its own snapshot',async()=>{
  for(const mode of ['highLow','highLowTotal']){
@@ -62,12 +86,12 @@ test('own score UI routes before 8421 calculation',()=>{
  vm.runInContext(slice('function renderScore(){','function individualHtml(){'),ctx);ctx.renderScore();assert.equal(render,1);
 
 });
-test('startRound retains individual battles and keeps team modes distinct',()=>{
+test('startRound retains individual battles and keeps team modes distinct',async()=>{
  for(const mode of ['highLow','highLowTotal']){
-  const elements={gameMode:{value:mode},course:{value:'TEST'},comboBox:{classList:{contains:()=>true}},roundNote:{value:'Test'},countPar3Strokes:{checked:true},enableCrossGroup:{checked:true},matchupSetup:{querySelector:()=>true}};
+  const elements={gameMode:{value:mode},course:{value:'TEST'},comboBox:{classList:{contains:()=>true}},roundNote:{value:'Test'},countPar3Strokes:{value:'scorecardNoBonus'},enableCrossGroup:{checked:true},matchupSetup:{querySelector:()=>true}};
   [1,2,3,4].forEach((v,i)=>elements['r'+i]={value:String(v)});
   const ctx={document:{getElementById:id=>elements[id],querySelectorAll:()=>[]},FortisGameModes:M,roundActionPending:false,currentPlayers:()=>['A','B','C','D'],buildCourse:()=>Array.from({length:18},()=>({par:4})),readMatchups:()=>[{active:true,a:'A',b:'B',giver:'A',receiver:'B',strokes:2}],crypto:{randomUUID:()=> 'new-game'},FortisHighLow:G,alert:m=>{throw Error(m);},prompt:()=> '10',saveRecentCourse(){},saveActiveRound(){},syncLiveRound(){},renderScore(){},showPage(){}};
-  vm.createContext(ctx);const start=html.indexOf('function startRound(){'),end=html.indexOf('function playerPoint(');vm.runInContext(html.slice(start,end),ctx);ctx.startRound();
+  wireStart(ctx);vm.createContext(ctx);const start=html.indexOf('async function startRound(){'),end=html.indexOf('function playerPoint(');vm.runInContext(html.slice(start,end),ctx);await ctx.startRound();
   assert.equal(ctx.round.gameMode,mode);assert.equal(ctx.round.crossGroupEnabled,true);assert.equal(ctx.round.larryMode,true);assert.equal(ctx.round.matchups.length,1);assert.equal(ctx.round.startHoleIndex,9);assert.equal(ctx.round.standaloneId,'new-game');
  }
 });
