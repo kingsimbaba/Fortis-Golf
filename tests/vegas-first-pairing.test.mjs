@@ -60,3 +60,14 @@ test('invalid distance and missing or duplicate drawn members block starting',as
 test('name edits refresh safe pairing choices and preserve selected team',async()=>{
  const h=harness(['vegas'],'draw');h.ctx.FortisHighLowUI.pairingSetup();h.elements.p2.value='<img src=x onerror=alert(1)>';h.ctx.FortisHighLowUI.pairingSetup();assert.equal(h.elements.vegasTeamA0.value,'0');assert.equal(h.elements.vegasTeamA1.value,'1');assert.match(h.elements.vegasTeamA0.innerHTML,/&lt;img/);assert.doesNotMatch(h.elements.vegasTeamA0.innerHTML,/<img/);assert.match(h.elements.vegasTeamB.textContent,/Ralf/);
 });
+
+test('entered names populate tee-order labels without touching rank selections',()=>{
+ const h=harness(['individual8421']);
+ for(let i=0;i<4;i++)h.elements['rankName'+i]={};
+ h.elements.p0.value='  小陳  ';
+ h.elements.p1.value='';
+ h.elements.p2.value='<Nick>';
+ h.ctx.FortisHighLowUI.pairingSetup();
+ assert.deepEqual([0,1,2,3].map(i=>h.elements['rankName'+i].textContent),['小陳','球員 2','<Nick>','Ralf']);
+ assert.deepEqual([0,1,2,3].map(i=>h.elements['r'+i].value),['4','2','1','3']);
+});

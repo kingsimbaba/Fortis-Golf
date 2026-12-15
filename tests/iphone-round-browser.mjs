@@ -13,7 +13,7 @@ const enc=v=>Buffer.from(JSON.stringify(v)).toString('base64url');
 const token=enc({alg:'HS256',typ:'JWT'})+'.'+enc({sub:user.id,exp:1800000000,role:user.role})+'.synthetic';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||'/usr/bin/chromium',args:['--no-sandbox']});
 try{
-for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['All four',all,9,false],['6-6-6',['highLowTotal','highLow'],0,true],['8421',['individual8421'],8,false]]){
+for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['All four',all,9,false],['6-6-6',['highLowTotal','highLow'],0,true],['High-Low',['highLow'],6,false],['High-Low-Total',['highLowTotal'],11,false],['8421',['individual8421'],8,false]]){
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
  const course={id:1,course_name:'TEST2027',display_name:'January Course',country:'Taiwan'};
  const holes=Array.from({length:18},(_,i)=>({id:i+1,course_id:1,hole_number:i+1,par:4,handicap_index:i+1,stroke_eligible:true}));
@@ -108,12 +108,23 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  assert.equal(await page.locator('#roundStartHole option').count(),18);
  await page.locator('#gameChoices').locator('..').locator('summary').tap();
  for(const game of all)await page.locator(`[data-game-choice][value=${game}]`).setChecked(selected.includes(game));
- for(const [i,name] of ['Alpha','Bravo','Charlie','Delta'].entries())await page.locator('#p'+i).fill(name);
+ const names=['Alpha','Bravo','Charlie','Delta'];
+ assert.deepEqual(await page.locator('#setupDrivingRanks select').evaluateAll(e=>e.map(x=>x.value)),['1','2','3','4']);
+ for(const [i,name] of names.entries())await page.locator('#p'+i).fill(name);
+ const rankNames=page.locator('#setupDrivingRanks label');
+ assert.deepEqual(await rankNames.allTextContents(),names);
+ await page.locator('#r0').selectOption('2');
+ await page.locator('#r1').selectOption('1');
+ await page.locator('#p0').fill('小陳');
+ assert.equal(await rankNames.first().textContent(),'小陳');
+ assert.deepEqual(await page.locator('#setupDrivingRanks select').evaluateAll(e=>e.map(x=>x.value)),['2','1','3','4']);
+ await page.locator('#p0').fill(names[0]);
  await page.locator('#countPar3Strokes').evaluate(e=>{for(let p=e.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;});
  assert.equal(await page.locator('#countPar3Strokes option').count(),4);
  await page.locator('#countPar3Strokes').selectOption('taipei');
  const legacy=selected.length===1&&selected.includes('individual8421');
- if((selected.length===1&&!legacy)||fixed){
+ const vegasDraw=selected.length===1&&selected.includes('vegas');
+ if(vegasDraw||fixed){
   if(!(await page.locator('#setupPairing').evaluate(e=>e.open)))await page.locator('#setupPairing summary').tap();
   if(fixed){
    await page.locator('#highLowPairingMethod').selectOption('666');
@@ -125,7 +136,7 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
    await page.locator('#vegasTeamA1').selectOption('3');
   }
  }
- if((selected.length>1&&!fixed)||legacy)for(let i=0;i<4;i++)await page.locator('#r'+i).selectOption(String(i+1));
+ if(!vegasDraw&&!fixed)assert.deepEqual(await page.locator('#setupDrivingRanks select').evaluateAll(e=>e.map(x=>x.value)),['2','1','3','4']);
  else assert.equal(await page.locator('#setupOrder [data-driving-distance]:visible').count(),0);
  await page.locator('#roundNote').evaluate(e=>{for(let p=e.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;});
  await page.locator('#roundNote').fill('2027 '+label);
@@ -137,6 +148,7 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  await submit.tap();
  const header=page.locator('#scoreContent .score-hole-header');
  await header.waitFor();
+ assert.deepEqual(await page.locator('#scoreContent [data-stroke-player]').allTextContents(),names);
  await page.waitForFunction(()=>window.scrollY===0);
  assert.match(await header.innerText(),new RegExp('第 '+(first+1)+' 洞'));
  assert.equal(await header.getByRole('button',{name:/儲存/}).and(header.locator('button:not([onclick="cancelLiveRound()"])')).count(),1);
@@ -144,8 +156,8 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  assert.equal(await picker.evaluate(el=>el.open),false);
  if(legacy){
   const headings=await page.locator('#scoreContent h2').allTextContents();
-  const order=headings.filter(t=>['目前總桿','8421 即時排行榜','輸入桿數','個人對戰即時戰況'].includes(t));
-  assert.deepEqual(order,['目前總桿','8421 即時排行榜','輸入桿數','個人對戰即時戰況']);
+  const order=headings.filter(t=>['目前總桿','8421 即時排行榜','本洞實際桿數','個人對戰即時戰況'].includes(t));
+  assert.deepEqual(order,['目前總桿','8421 即時排行榜','本洞實際桿數','個人對戰即時戰況']);
   await picker.locator('summary').tap();
   await picker.locator('button').nth((first+2)%18).tap();
   assert.equal(await page.evaluate(()=>roundHole),(first+2)%18);
@@ -194,6 +206,7 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  for(const [i,h] of order.entries()){
   if(i===1){await picker.locator('summary').tap();await picker.locator(`button[onclick="selectPlayingHole(${h})"]`).tap();}
   assert.equal(await page.evaluate(()=>roundHole),h);
+  assert.deepEqual(await page.locator('#scoreContent [data-stroke-player]').allTextContents(),names);
   const strokes=i===0?[4,5,4,7]:i===1?[4,4,4,4]:[4,4,4,5];
   for(const [p,s] of strokes.entries())await page.locator('#highLowScore'+p).fill(String(s));
   if(i===1){
