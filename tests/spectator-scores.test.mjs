@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync,readdirSync} from 'node:fs';
+import {PGlite} from '@electric-sql/pglite';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
+const M=require('../scripts/game-modes.js'),V=require('../scripts/vegas.js'),H=require('../scripts/high-low.js');
+globalThis.FortisGameModes=M;globalThis.FortisVegas=V;globalThis.FortisHighLow=H;
+const spectator=require('../scripts/spectator-scores.js');
+const migrations=new URL('../supabase/migrations/',import.meta.url);
+const migration=readFileSync(new URL(readdirSync(migrations).find(x=>x.endsWith('spectator_live_score_links.sql')),migrations),'utf8');
+const owner='00000000-0000-4000-8000-000000000001',other='00000000-0000-4000-8000-000000000002';
+const sample={course:'Example',hole:9,players:['A','B','C','D'].map((name,i)=>({name,gross:i+4,holes:1,strokes:i+4,private_email:'not-shared'})),games:[{mode:'vegas',points:[2,-2,-2,2],matchups:[1]}],note:'private',deviceId:'private'};
+test('spectator links only disclose chosen live score data, only while the owner opts in',async()=>{
+ const d=new PGlite();
+ const query=async(sql,args=[])=> (await d.query(sql,args)).rows[0]?.value;
+ const as=async(role,id='')=>d.exec(`reset role;set role ${role};set request.jwt.claim.sub='${id}'`);
+ const publish=(action='start',id=101,token=null,data=sample)=>query('select public.fortis_spectator_publish($1,$2,$3,$4) as value',[action,id,token,data]);
+ const read=token=>query('select public.fortis_spectator_score($1) as value',[token]);
+ try{
+  await d.exec(`create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;create schema fortis_private;create table fortis_private.round_sessions(id bigint primary key,creator_id uuid,status text,round_data jsonb);
+    insert into fortis_private.round_sessions values(101,'${owner}','draft','{"gameMode":"vegas"}'),(102,'${owner}','draft','{"gameMode":"individual8421","selectedGames":["individual8421","highLow"]}'),(103,'${owner}','draft','{"gameMode":"highLow","tournament":{"id":1}}');`);
+  await d.exec(migration);
+  await as('anon');assert.equal(await read('fe256627-a30e-4865-954b-dca735b1f509'),null);
+  await assert.rejects(publish(),/permission denied/);
+  await assert.rejects(d.query('select * from fortis_spectator_private.links'),/permission denied/);
+  await as('authenticated',other);await assert.rejects(publish(),/active recorder/);
+  await as('authenticated',owner);
+  assert.equal((await publish('update')).token,null,'a score edit cannot create a link');
+  await assert.rejects(publish('start',103),/active recorder/);
+  const first=(await publish()).token;assert.ok(spectator.isToken(first));
+  assert.equal((await publish('start',101,first)).token,first);
+  const mixed=(await publish('start',102)).token;assert.notEqual(first,mixed);
+  await as('anon');
+  const shown=await read(first);assert.deepEqual(shown.games,[{mode:'vegas',points:[2,-2,-2,2]}]);
+  assert.equal(shown.players[0].gross,4);assert.doesNotMatch(JSON.stringify(shown),/private|not-shared|email|deviceId|matchups|session_id|token/);
+  await as('authenticated',other);await assert.rejects(publish('stop',101,first),/active recorder/);
+  await as('authenticated',owner);await publish('update',101,first,{...sample,hole:12});assert.equal((await read(first)).hole,12);
+  await publish('stop',101,first,null);assert.equal(await read(first),null);
+  assert.equal((await publish('update',101,first)).token,null);
+  const fresh=(await publish()).token;assert.notEqual(fresh,first);
+  await d.exec('reset role;update fortis_spectator_private.links set expires_at=now() where session_id=101');
+  await as('anon');assert.equal(await read(fresh),null);
+  await as('authenticated',owner);assert.equal((await publish('update',101,fresh)).token,null);
+  const reopened=(await publish()).token;assert.notEqual(reopened,fresh);
+  await d.exec("reset role;update fortis_private.round_sessions set status='finished' where id=101;update fortis_private.round_sessions set status='cancelled' where id=102;update fortis_private.round_sessions set status='draft' where id=101");
+  await as('anon');assert.equal(await read(reopened),null);assert.equal(await read(mixed),null);
+ }finally{await d.close();}
+});
+test('score snapshot contains only visible fields and uses the selected calculators',()=>{
+ const r={gameMode:'vegas',courseName:'Example',players:['A','B','C','<D>'],initialRanks:[1,2,3,4],vegasDraw:[1,2,3,4],course:Array.from({length:18},()=>({par:4})),scores:Array.from({length:18},(_,i)=>i===0?[4,5,4,7]:['','','','']),matchups:[{private:true}],note:'private memo',recorderId:'hidden'};
+ const snapshot=spectator.snapshot(r,0,()=>{throw Error('wrong calculator');});
+ assert.deepEqual(snapshot.games,[{mode:'vegas',points:V.calculate(r).totals}]);
+ assert.equal(snapshot.players[0].gross,4);assert.equal(snapshot.players[0].holes,1);
+ assert.doesNotMatch(JSON.stringify(snapshot),/hidden|private|matchups|recorderId/);
+ const html=spectator.html(snapshot,s=>String(s).replace(/</g,'&lt;').replace(/>/g,'&gt;'));
+ assert.match(html,/&lt;D&gt;/);assert.doesNotMatch(html,/<button|<input|<D>/);
+});
