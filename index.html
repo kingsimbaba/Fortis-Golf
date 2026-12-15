@@ -5311,6 +5311,7 @@ function showPage(id){
   let nb=document.getElementById('nav'+navTarget);
   if(nb) nb.classList.add('active');
 
+  if(id==='scorePage') window.scrollTo({top:0,behavior:'instant'});
   if(id==='home') renderHome();
   if(id==='costs') renderPersonalCosts();
   if(id==='summary') renderSummary();

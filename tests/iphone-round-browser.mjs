@@ -118,6 +118,7 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  await submit.tap();
  const header=page.locator('#scoreContent .score-hole-header');
  await header.waitFor();
+ await page.waitForFunction(()=>window.scrollY===0);
  assert.match(await header.innerText(),new RegExp('第 '+(first+1)+' 洞'));
  assert.equal(await header.getByRole('button',{name:/儲存/}).and(header.locator('button:not([onclick="cancelLiveRound()"])')).count(),1);
  const picker=header.locator('.score-hole-picker');
