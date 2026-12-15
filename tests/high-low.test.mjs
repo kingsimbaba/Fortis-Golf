@@ -80,11 +80,19 @@ test('incomplete and failed saves keep draft; retries use the same ID',async()=>
  r.scores[0][0]=3;ctx.sb=async(path,opts)=>{writes.push({path,data:JSON.parse(opts.body)});if(path.startsWith('golf_high_low_rounds'))throw Error('offline');return [{id:42}];};await ctx.FortisHighLowUI.save();await ctx.FortisHighLowUI.save();assert.equal(writes.filter(x=>x.path==='fortis_rounds').length,1);const snapshots=writes.filter(x=>x.path.startsWith('golf_high_low_rounds'));assert.equal(snapshots.length,2);assert.equal(snapshots[0].data.id,snapshots[1].data.id);assert.equal(ctx.round,r);assert.ok(!storage.includes('cleared'));assert.ok(alerts.length);
 });
 test('own score UI routes before 8421 calculation',()=>{
- const {ctx,boxes}=uiHarness();ctx.FortisHighLowUI.render();assert.match(boxes.scoreContent.innerHTML,/High-Low ·/);assert.doesNotMatch(boxes.highLowBoard?.innerHTML||'',/8421 點數/);
+ const {ctx,boxes}=uiHarness();ctx.FortisHighLowUI.render();assert.match(boxes.scoreContent.innerHTML,/class="small">High-Low<\/div>/);assert.doesNotMatch(boxes.highLowBoard?.innerHTML||'',/8421 點數/);
  const slice=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b));
  let render=0,save=0;ctx.FortisHighLowUI={render(){render++;},save(){save++;}};ctx.calcFortis=()=>{throw Error('Legacy calculator called');};
  vm.runInContext(slice('function renderScore(){','function individualHtml(){'),ctx);ctx.renderScore();assert.equal(render,1);
 
+});
+test('live score puts hole and save above totals, then game, strokes and individual battle',()=>{
+ const {ctx,boxes}=uiHarness();
+ ctx.FortisHighLowUI.render();
+ const markup=boxes.scoreContent.innerHTML;
+ const order=['score-hole-header','FortisHighLowUI.save()','sharedGrossBoard','highLowBoard','scoreStrokeEntry','individualBattleBoard'].map(key=>markup.indexOf(key));
+ assert.ok(order.every((at,i)=>at>=0&&(i===0||at>order[i-1])));
+ assert.match(markup,/<details class="score-hole-picker"><summary>選擇球洞/);
 });
 test('startRound retains individual battles and keeps team modes distinct',async()=>{
  for(const mode of ['highLow','highLowTotal']){
