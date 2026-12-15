@@ -10,7 +10,7 @@
   
 <script src="/scripts/weather.js?v=2026.12.07.01"></script><link rel="stylesheet" href="/styles/weather.css?v=2026.12.07.01">
 <script src="/scripts/personal-round-amounts.js?v=2026.11.01.07"></script><link rel="stylesheet" href="/styles/personal-round-amounts.css?v=2026.11.01.07">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/error-monitor.js?v=2026.12.02.03"></script><script src="/scripts/sync-status.js?v=2026.12.02.02"></script><script src="/scripts/backup-validation.js?v=2026.12.02.02"></script><script src="/scripts/reliable-save.js?v=2026.12.10.03"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.10.03"></script><script src="/scripts/high-low.js?v=2026.12.10.03"></script><script src="/scripts/high-low-ui.js?v=2026.12.15.01"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/error-monitor.js?v=2026.12.02.03"></script><script src="/scripts/sync-status.js?v=2026.12.02.02"></script><script src="/scripts/backup-validation.js?v=2026.12.02.02"></script><script src="/scripts/reliable-save.js?v=2026.12.10.03"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.10.03"></script><script src="/scripts/high-low.js?v=2026.12.10.03"></script><script src="/scripts/high-low-ui.js?v=2026.12.15.02"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -42,6 +42,14 @@ button{background:linear-gradient(135deg,#2f855a,#38a169);border:0;font-weight:9
 .match,.team{background:#0e1728;border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0}
 .toggle{display:flex;align-items:center;gap:8px}
 .toggle input{width:auto}
+#scoreContent #sharedGrossBoard .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center}
+#scoreContent #sharedGrossBoard .grid>div{min-width:0;overflow-wrap:anywhere}
+#scoreContent #sharedGrossBoard .score{font-size:22px}
+#scoreContent .live-score-header-row{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px}
+#scoreContent .live-score-actions{display:flex;flex-wrap:wrap;gap:6px}
+#scoreContent .live-score-actions .btn2{width:auto;padding:9px 11px;margin:0;font-size:13px;min-height:44px}
+#scoreContent .score-hole-picker{margin-top:8px}
+#scoreContent .score-hole-picker button{min-width:0;padding:9px 3px}
 .leader-row{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;background:#0e1728;border:1px solid var(--line);padding:12px;border-radius:15px;margin:8px 0}
 .score{font-size:24px;font-weight:900;color:#68d391}
 .scroll{overflow:auto}
@@ -2769,7 +2777,7 @@ function renderScore(){
   if(round?.gameMode==='crossGroup'){renderCrossScore();return;}
   let c=calcFortis(round), h=round.course[roundHole];
 
-  let holeNav='<div class="card score-hole-picker"><p class="small">本回合由建立者記分；完成並儲存整場後鎖定。</p><h2>選擇球洞</h2><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">';
+  let holeNav='<details class="score-hole-picker"><summary>選擇球洞</summary><p class="small">本回合由建立者記分；完成並儲存整場後鎖定。</p><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">';
 
 for(let i=0;i<18;i++){
   let played = round.scores[i].some(x=>x !== '');
@@ -2786,7 +2794,7 @@ for(let i=0;i<18;i++){
     </button>`;
 }
 
-holeNav += '</div><p class="small">打球順序：'+FortisGameModes.playingOrder(round).map(h=>h+1).join(' → ')+'</p></div>';
+holeNav += '</div><p class="small">打球順序：'+FortisGameModes.playingOrder(round).map(h=>h+1).join(' → ')+'</p></details>';
 
   let courseRec = db.courses.find(c => c.course_name === round.courseName);
 
@@ -2806,7 +2814,7 @@ let comboTitle =
   round.combo ||
   '';
 
-let html=holeNav+`<div class="card score-hole-header">
+let html=`<div class="card score-hole-header">
   <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
     <div>
       <h2 style="font-size:24px;margin-bottom:4px">第 ${roundHole+1} 洞</h2>
@@ -2819,6 +2827,7 @@ let html=holeNav+`<div class="card score-hole-header">
     <button class="btn2" style="width:auto;padding:10px 12px;font-size:13px" onclick="cancelLiveRound()">取消回合（不儲存）</button>
 </div>
   </div>
+  ${holeNav}
 </div>`;
 
   html+=`<div class="card">
@@ -2845,7 +2854,7 @@ round.players.forEach((p,i)=>{
 html+=`
     </div>
     <div>
-      <h2>${round.players.length===1?'目前總推桿':'即時排行榜'}</h2>`;
+      <h2>${round.players.length===1?'目前總推桿':'8421 即時排行榜'}</h2>`;
 
 round.players.map((_,i)=>i)
   .sort((a,b)=>c.totals[b]-c.totals[a])
@@ -2863,6 +2872,36 @@ html+=`
 </div>`;
 
   if(round.gameMode==='vegas')html+=vegasLiveScoreboardHtml(round,roundHole);
+
+let row = c.rows[roundHole];
+
+if(round.players.length > 2 && row){
+  let team2Name = row.team2.length===1
+    ? row.team2.map(i=>round.players[i]).join(' + ') + ' x2'
+    : row.team2.map(i=>round.players[i]).join(' + ');
+
+  html+=`<div class="card"><h2>目前配對</h2>
+    <div class="grid">
+      <div class="team" style="text-align:center">
+        <div class="small">第一組</div>
+        <h2>${row.team1.map(i=>round.players[i]).join(' + ')}</h2>
+        <div class="score">${row.t1}</div>
+      </div>
+
+      <div class="team" style="text-align:center">
+        <div class="small">第二組</div>
+        <h2>${team2Name}</h2>
+        <div class="score">${row.t2}</div>
+      </div>
+    </div>
+  </div>`;
+}else if(round.players.length===2){
+  html+=`
+    <div class="card">
+      <h2>雙人對戰</h2>
+      <p class="small">雙人模式不使用 8421 配對計分，僅計算個人對戰與獎勵。</p>
+    </div>`;
+}
 
   html+=`<div class="card"><h2>輸入桿數</h2>`;
 
@@ -2908,42 +2947,12 @@ for(let i=0;i<round.players.length;i++){
     儲存並前往下一洞 →
   </button>`;
 
-let row = c.rows[roundHole];
-
 html+=`
   </div>
   <div class="grid" style="margin-top:10px">
     <button class="btn2" onclick="selectPlayingHole(Math.max(0,roundHole-1))">← 上一洞</button>
     <button class="btn2" onclick="selectPlayingHole(Math.min(17,roundHole+1))">下一洞 →</button>
   </div>`;
-
-if(round.players.length > 2 && row){
-  let team2Name = row.team2.length===1
-    ? row.team2.map(i=>round.players[i]).join(' + ') + ' x2'
-    : row.team2.map(i=>round.players[i]).join(' + ');
-
-  html+=`<div class="card"><h2>目前配對</h2>
-    <div class="grid">
-      <div class="team" style="text-align:center">
-        <div class="small">第一組</div>
-        <h2>${row.team1.map(i=>round.players[i]).join(' + ')}</h2>
-        <div class="score">${row.t1}</div>
-      </div>
-
-      <div class="team" style="text-align:center">
-        <div class="small">第二組</div>
-        <h2>${team2Name}</h2>
-        <div class="score">${row.t2}</div>
-      </div>
-    </div>
-  </div>`;
-}else if(round.players.length===2){
-  html+=`
-    <div class="card">
-      <h2>雙人對戰</h2>
-      <p class="small">雙人模式不使用 8421 配對計分，僅計算個人對戰與獎勵。</p>
-    </div>`;
-}
 
   if(round.players.length>1)html+=individualHtml();
   document.getElementById('scoreContent').innerHTML=html;

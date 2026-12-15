@@ -81,7 +81,7 @@ test('real score buttons and hole confirmation update 8421 and Vegas concurrentl
   assert.equal(ctx.roundHole,h+1);
   assert.deepEqual(Array.from(ctx.calcFortis(r).totals),fortis[h]);assert.deepEqual(V.calculate(r).totals,vegas[h]);
   assert.deepEqual(Array.from(ctx.calcFortis({...r,gameMode:'individual8421'}).totals),fortis[h]);
-  const leaderboard=box.innerHTML.split('<h2>即時排行榜</h2>')[1].split('<section id="vegasLiveScoreboard"')[0];
+  const leaderboard=box.innerHTML.split('<h2>8421 即時排行榜</h2>')[1].split('<section id="vegasLiveScoreboard"')[0];
   r.players.forEach((name,i)=>assert.match(leaderboard,new RegExp('<b>'+name+'</b></div>\\s*<div class="score"[^>]*>'+fortis[h][i]+'</div>')));
  }
  // Correcting a previous score refreshes both totals and the displayed 8421 leaderboard.
