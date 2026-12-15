@@ -11,7 +11,7 @@
   
 <script src="/scripts/weather.js?v=2026.12.07.01"></script><link rel="stylesheet" href="/styles/weather.css?v=2026.12.07.01">
 <script src="/scripts/personal-round-amounts.js?v=2026.11.01.07"></script><link rel="stylesheet" href="/styles/personal-round-amounts.css?v=2026.11.01.07">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/error-monitor.js?v=2026.12.02.03"></script><script src="/scripts/sync-status.js?v=2026.12.02.02"></script><script src="/scripts/backup-validation.js?v=2026.12.02.02"></script><script src="/scripts/reliable-save.js?v=2026.12.10.03"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.10.03"></script><script src="/scripts/high-low.js?v=2026.12.10.03"></script><script src="/scripts/high-low-ui.js?v=2026.12.15.04"></script><script src="/scripts/spectator-scores.js?v=2026.12.15.01"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/error-monitor.js?v=2026.12.02.03"></script><script src="/scripts/sync-status.js?v=2026.12.02.02"></script><script src="/scripts/backup-validation.js?v=2026.12.02.02"></script><script src="/scripts/reliable-save.js?v=2026.12.10.03"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.10.03"></script><script src="/scripts/high-low.js?v=2026.12.10.03"></script><script src="/scripts/high-low-ui.js?v=2026.12.15.05"></script><script src="/scripts/spectator-scores.js?v=2026.12.15.01"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -582,7 +582,7 @@ th{color:var(--muted)}
 .setup-heading h1,.setup-heading h2{margin:0}
 .setup-course-row{align-items:end}
 #setup #playerInputs>div,#setup #setupDrivingRanks>div:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:center;gap:8px;margin-top:6px}
-#setup #playerInputs>div>label,#setup #setupDrivingRanks>div>label{margin:0}
+#setup #playerInputs>div>label,#setup #setupDrivingRanks>div>label{margin:0;overflow-wrap:anywhere}
 #setup .setup-player-options{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;margin-top:10px}
 #setup details>summary{cursor:pointer;min-height:44px;padding:10px 0;align-content:center}
 #setup summary span{float:right;max-width:67%;text-align:right;color:var(--muted)}
@@ -1258,9 +1258,9 @@ function makePlayers(){
     `);
     rankBox.insertAdjacentHTML('beforeend',`
       <div data-driving-distance>
-        <label for="r${i}">球員 ${i+1}</label>
-        <select id="r${i}" aria-label="球員 ${i+1} 開球順序">
-          ${[1,2,3,4].slice(0,n).map(x=>`<option>${x}</option>`).join('')}
+        <label id="rankName${i}" for="r${i}">球員 ${i+1}</label>
+        <select id="r${i}" aria-labelledby="rankName${i} setupPairingSummary">
+          ${[1,2,3,4].slice(0,n).map(x=>`<option${x===i+1?' selected':''}>${x}</option>`).join('')}
         </select>
       </div>
     `);
@@ -2887,31 +2887,8 @@ let html=`<div class="card score-hole-header">
   ${holeNav}
 </div>`;
 
-  html+=`<div class="card">
-  <div class="grid" style="gap:10px">
-    <div>
-      <h2>目前總桿</h2>`;
-
-round.players.forEach((p,i)=>{
-  let grossTotal=0;
-
-  for(let h=0;h<18;h++){
-    if(round.scores[h][i] !== ''){
-      grossTotal += +round.scores[h][i];
-    }
-  }
-
-  html+=`
-    <div class="leader-row" style="padding:8px 10px;margin:5px 0">
-      <div><b>${p}</b></div>
-      <div class="score" style="font-size:22px">${grossTotal}</div>
-    </div>`;
-});
-
-html+=`
-    </div>
-    <div>
-      <h2>${round.players.length===1?'目前總推桿':'8421 即時排行榜'}</h2>`;
+  html+=`<section id="sharedGrossBoard">${FortisGameModes.gross(round,adminEscapeHtml)}</section>
+  <div class="card"><h2>${round.players.length===1?'目前總推桿':'8421 即時排行榜'}</h2>`;
 
 round.players.map((_,i)=>i)
   .sort((a,b)=>c.totals[b]-c.totals[a])
@@ -2923,10 +2900,7 @@ round.players.map((_,i)=>i)
       </div>`;
   });
 
-html+=`
-    </div>
-  </div>
-</div>`;
+html+='</div>';
 
   if(round.gameMode==='vegas')html+=vegasLiveScoreboardHtml(round,roundHole,'scores');
 
@@ -2960,7 +2934,7 @@ if(round.players.length > 2 && row){
     </div>`;
 }
 
-  html+=`<div class="card">${round.gameMode==='vegas'?`<div class="live-hole-pairing" id="legacyVegasPairing"><h4>Vegas</h4>${vegasLiveScoreboardHtml(round,roundHole,'pairing')}</div>`:''}<h2>輸入桿數</h2>`;
+  html+=`<div class="card">${round.gameMode==='vegas'?`<div class="live-hole-pairing" id="legacyVegasPairing"><h4>Vegas</h4>${vegasLiveScoreboardHtml(round,roundHole,'pairing')}</div>`:''}<h2>本洞實際桿數</h2>`;
 
 for(let i=0;i<round.players.length;i++){
   let val=round.scores[roundHole][i];
@@ -2982,7 +2956,7 @@ for(let i=0;i<round.players.length;i++){
   html+=`
     <div class="team score-entry" style="display:grid;grid-template-columns:minmax(100px,1fr) auto;gap:8px 12px;align-items:center">
       <div style="min-width:0;grid-row:1 / span 2">
-        <h2 style="margin:0">${round.players[i]}</h2>
+        <h2 data-stroke-player style="margin:0">${adminEscapeHtml(round.players[i])}</h2>
         <div class="small">Par ${h.par} · ${scoreName}</div>
       </div>
 
