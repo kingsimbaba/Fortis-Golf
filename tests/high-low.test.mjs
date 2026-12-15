@@ -90,7 +90,7 @@ test('live score puts hole and save above totals, then game, strokes and individ
  const {ctx,boxes}=uiHarness();
  ctx.FortisHighLowUI.render();
  const markup=boxes.scoreContent.innerHTML;
- const order=['score-hole-header','FortisHighLowUI.save()','sharedGrossBoard','highLowBoard','scoreStrokeEntry','individualBattleBoard'].map(key=>markup.indexOf(key));
+ const order=['score-hole-header','FortisHighLowUI.save()','sharedGrossBoard','highLowBoard','scoreStrokeEntry','liveHolePairings','本洞實際桿數','individualBattleBoard'].map(key=>markup.indexOf(key));
  assert.ok(order.every((at,i)=>at>=0&&(i===0||at>order[i-1])));
  assert.match(markup,/<details class="score-hole-picker"><summary>選擇球洞/);
 });

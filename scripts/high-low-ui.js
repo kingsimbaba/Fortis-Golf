@@ -49,30 +49,44 @@ function pairingSetup(){
  const a=[document.getElementById('vegasTeamA0')?.value,document.getElementById('vegasTeamA1')?.value],teamB=document.getElementById('vegasTeamB');
  if(teamB)teamB.textContent=a.every(v=>v!==''&&v!=null)&&a[0]!==a[1]?'第二隊：'+names.filter((_,i)=>!a.includes(String(i))).join(' + '):'第二隊：選好第一隊後顯示';
 }
-function board(r,h){
- if(r.gameMode==='individual8421'){const c=calcFortis(r),row=c.rows[h],names=t=>t.map(i=>esc(r.players[i])).join(' + ');return `<h2>8421 點數</h2><div class="grid">${r.players.map((p,i)=>`<div><b>${esc(p)}</b><div class="score">${sign(c.totals[i])}</div></div>`).join('')}</div>${row?`<p>本洞配對：${names(row.team1)} vs ${names(row.team2)}</p>`:''}`;}
- if(r.gameMode==='vegas')return vegasLiveScoreboardHtml(r,h);
+function board(r,h,part='all'){
+ if(r.gameMode==='individual8421'){
+  const c=calcFortis(r),row=c.rows[h],names=t=>t.map(i=>esc(r.players[i])).join(' + ');
+  const pairing=row?`<p><b>本洞配對：</b>${names(row.team1)} vs ${names(row.team2)}</p>`:'';
+  if(part==='pairing')return pairing;
+  return `<h2>8421 點數</h2><div class="grid">${r.players.map((p,i)=>`<div><b>${esc(p)}</b><div class="score">${sign(c.totals[i])}</div></div>`).join('')}</div>${part==='all'?pairing:''}`;
+ }
+ if(r.gameMode==='vegas')return vegasLiveScoreboardHtml(r,h,part);
  const result=G().calculate(r),pair=G().pairing(r,h),row=result.rows[h];
  const names=team=>team.map(i=>esc(r.players[i])).join(' + ');
  const pairs=p=>names(p.team1)+' vs '+names(p.team2);
  const holes=G().playOrder(r),position=holes.indexOf(h),next=position<17?G().pairing(r,holes[position+1]):null;
+ const pairing=`<p><b>本洞配對：</b>${pair?pairs(pair):'請先完成之前各洞四人的桿數'}</p>
+ ${position<17?`<p><b>下一洞（${holes[position+1]+1}）配對：</b>${next?pairs(next):'本洞完成後顯示'}</p>`:''}`;
+ if(part==='pairing')return pairing;
  const total= r.gameMode==='highLowTotal',fixed=r.highLowPairingMethod==='666';
  const segments=Array.from({length:3},()=>[0,0,0,0]);if(fixed)holes.forEach((hole,i)=>{const v=result.rows[hole];if(v){v.team1.forEach(p=>segments[Math.floor(i/6)][p]+=v.points);v.team2.forEach(p=>segments[Math.floor(i/6)][p]-=v.points);}});
  const segmentHtml=fixed?`<p><b>6-6-6（每六洞換搭檔）</b> · 第 ${Math.floor(position/6)+1} 階段</p><div class="scroll"><table><tr><th>球員</th><th>前六洞</th><th>中六洞</th><th>後六洞</th><th>總分</th></tr>${r.players.map((name,i)=>`<tr><td>${esc(name)}</td>${segments.map(a=>`<td>${sign(a[i])}</td>`).join('')}<td>${sign(result.totals[i])}</td></tr>`).join('')}</table></div>`:'';
  return `<h2>${G().title(r.gameMode)} 點數</h2><p class="small">獨立玩法 · 實際桿數 · 隊伍點數與個人對戰分開計算</p>
  <div class="grid">${r.players.map((name,i)=>`<div><b>${esc(name)}</b><div class="score">${sign(result.totals[i])}</div><span class="small">${r.scores.reduce((s,row)=>s+(Number.isInteger(row[i])?row[i]:0),0)} 桿 · ${r.scores.filter(row=>Number.isInteger(row[i])).length}/18 洞</span></div>`).join('')}</div>
- ${segmentHtml}<p><b>本洞配對：</b>${pair?pairs(pair):'請先完成之前各洞四人的桿數'}</p>
- ${position<17?`<p><b>下一洞（${holes[position+1]+1}）配對：</b>${next?pairs(next):'本洞完成後顯示'}</p>`:''}
+ ${segmentHtml}${part==='all'?pairing:''}
  ${row?`<p>${names(row.team1)}：Low ${sign(row.low)} · High ${sign(row.high)}${total?' · Total '+sign(row.total):''} · 淨獎勵 ${sign(row.bonuses)} = 每人 ${sign(row.points)}<br>${names(row.team2)}：每人 ${sign(-row.points)}</p>`:'<p>完成本洞及之前各洞四人的桿數後計算。</p>'}
  <details><summary>規則與逐洞明細</summary><p>${fixed?'依開賽前指定的搭檔，每六洞依實際打球順序輪替。':'第一個打的洞依開球距離順序 1+4 對 2+3；之後依前洞桿數低到高排序，同桿保留前次順序。'}Low、High${total?'、Total':''} 各 1 點，平手 0 點。Birdie +1、Eagle +3、Albatross（含更低桿）+5；雙方逐人獎勵相減，隊友獎勵可疊加。</p>
  <div class="scroll"><table><thead><tr><th>洞</th><th>配對</th><th>Low</th><th>High</th>${total?'<th>Total</th>':''}<th>淨獎勵</th><th>第一隊每人</th></tr></thead><tbody>${holes.map(i=>{const v=result.rows[i];return `<tr><td>${i+1}</td><td>${v?pairs(v)+' · '+v.a.join('/')+' vs '+v.b.join('/'):'待完成'}</td><td>${v?sign(v.low):'—'}</td><td>${v?sign(v.high):'—'}</td>${total?'<td>'+(v?sign(v.total):'—')+'</td>':''}<td>${v?sign(v.bonuses):'—'}</td><td>${v?sign(v.points):'—'}</td></tr>`;}).join('')}</tbody></table></div></details>`;
 }
-function allBoards(r,h){return root.FortisGameModes.selected(r).map(mode=>`<section class="card" data-game-result="${mode}">${board(root.FortisGameModes.forMode(r,mode),h)}</section>`).join('');}
+function allBoards(r,h,part='all'){return root.FortisGameModes.selected(r).map(mode=>`<section class="card" data-game-result="${mode}">${board(root.FortisGameModes.forMode(r,mode),h,part)}</section>`).join('');}
+function pairings(r,h){
+ const modes=root.FortisGameModes.selected(r);
+ return modes.map(mode=>{
+  const game=root.FortisGameModes.forMode(r,mode),html=board(game,h,'pairing');
+  return html?`<div class="live-hole-pairing">${modes.length>1?`<h4>${esc(title(game))}</h4>`:''}${html}</div>`:'';
+ }).join('');
+}
 function render(){
  const h=roundHole,r=round,gameTitle=root.FortisGameModes.selected(r).map(m=>title({gameMode:m})).join(' + '),holes=G().playOrder(r),p=holes.indexOf(h);
  if(!Array.isArray(r.putts))r.putts=Array.from({length:18},()=>Array(r.players.length).fill(2));
  document.getElementById('scoreContent').innerHTML=`<div class="card score-hole-header"><div class="live-score-header-row"><div><h2>第 ${h+1} 洞 · Par ${r.course[h].par}</h2><div class="small">${esc(gameTitle)}</div></div><div class="live-score-actions"><button class="btn2" onclick="FortisHighLowUI.save()">${r.saveEnvelope?'重試儲存':'儲存回合'}</button><button class="btn2" onclick="cancelLiveRound()">取消回合</button></div></div><div class="small">${[r.courseName,r.combo,r.note].filter(Boolean).map(esc).join(' · ')}</div><details class="score-hole-picker"><summary>選擇球洞</summary><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${holes.map(i=>`<button class="btn2" style="${i===h?'outline:2px solid #38a169;':''}" onclick="selectPlayingHole(${i})">${i+1}${r.scores[i].every(Number.isInteger)?' ✓':''}</button>`).join('')}</div></details></div>
- <section id="sharedGrossBoard">${gross(r)}</section><section id="highLowBoard">${allBoards(r,h)}</section><div class="card" id="scoreStrokeEntry"><h3>本洞實際桿數</h3>${r.players.map((name,i)=>`<label for="highLowScore${i}">${esc(name)}</label><div style="display:flex;align-items:center;gap:8px"><button class="btn2" style="width:auto" aria-label="${esc(name)} 減一桿" onclick="FortisHighLowUI.adjust(${h},${i},-1)">−</button><input data-high-low-score id="highLowScore${i}" type="number" inputmode="numeric" min="1" max="999" step="1" required value="${r.scores[h][i]}" oninput="FortisHighLowUI.score(${h},${i},this)"><button class="btn2" style="width:auto" aria-label="${esc(name)} 加一桿" onclick="FortisHighLowUI.adjust(${h},${i},1)">＋</button></div><div class="small">推桿 <button class="btn2" style="width:auto" aria-label="${esc(name)} 減少推桿" onclick="changePutts(${h},${i},-1)">−</button><b>${r.putts[h][i]}</b><button class="btn2" style="width:auto" aria-label="${esc(name)} 增加推桿" onclick="changePutts(${h},${i},1)">＋</button></div>`).join('')}
+ <section id="sharedGrossBoard">${gross(r)}</section><section id="highLowBoard">${allBoards(r,h,'scores')}</section><div class="card" id="scoreStrokeEntry"><div id="liveHolePairings">${pairings(r,h)}</div><h3>本洞實際桿數</h3>${r.players.map((name,i)=>`<label for="highLowScore${i}">${esc(name)}</label><div style="display:flex;align-items:center;gap:8px"><button class="btn2" style="width:auto" aria-label="${esc(name)} 減一桿" onclick="FortisHighLowUI.adjust(${h},${i},-1)">−</button><input data-high-low-score id="highLowScore${i}" type="number" inputmode="numeric" min="1" max="999" step="1" required value="${r.scores[h][i]}" oninput="FortisHighLowUI.score(${h},${i},this)"><button class="btn2" style="width:auto" aria-label="${esc(name)} 加一桿" onclick="FortisHighLowUI.adjust(${h},${i},1)">＋</button></div><div class="small">推桿 <button class="btn2" style="width:auto" aria-label="${esc(name)} 減少推桿" onclick="changePutts(${h},${i},-1)">−</button><b>${r.putts[h][i]}</b><button class="btn2" style="width:auto" aria-label="${esc(name)} 增加推桿" onclick="changePutts(${h},${i},1)">＋</button></div>`).join('')}
  <button onclick="FortisHighLowUI.next()">${p===17?'查看完成結果':'確認本洞並前往下一洞'}</button><p class="small">空白不會自動補標準桿；完成四人桿數後再前往下一洞。</p></div><section id="individualBattleBoard">${battles(r)}</section>`;
 }
 function adjust(h,i,delta){
@@ -87,7 +101,7 @@ function score(h,i,input){
  if(round.vegasFortisRoundId){input.value=round.scores[h][i];alert('總桿與個人對戰已儲存，請再次按儲存以完成玩法紀錄。');return;}
  const v=input.value===''?'':Number(input.value);
  if(v!==''&&(!Number.isInteger(v)||v<1||v>999)){input.setCustomValidity('請輸入 1–999 的整數桿數');input.reportValidity();return;}
- input.setCustomValidity('');round.scores[h][i]=v;saveActiveRound();if(typeof syncLiveRound==='function')syncLiveRound();document.getElementById('sharedGrossBoard').innerHTML=gross(round);document.getElementById('highLowBoard').innerHTML=allBoards(round,roundHole);document.getElementById('individualBattleBoard').innerHTML=battles(round);
+ input.setCustomValidity('');round.scores[h][i]=v;saveActiveRound();if(typeof syncLiveRound==='function')syncLiveRound();document.getElementById('sharedGrossBoard').innerHTML=gross(round);document.getElementById('highLowBoard').innerHTML=allBoards(round,roundHole,'scores');const pairingBox=document.getElementById('liveHolePairings');if(pairingBox)pairingBox.innerHTML=pairings(round,roundHole);document.getElementById('individualBattleBoard').innerHTML=battles(round);
 }
 function inputsValid(){return [...document.querySelectorAll('[data-high-low-score]')].every(e=>e.reportValidity());}
 async function next(){
