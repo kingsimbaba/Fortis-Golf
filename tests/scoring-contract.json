@@ -3,17 +3,17 @@
     {
       "start": "function playerPoint(",
       "end": "function eligibleStrokeHoles(",
-      "sha256": "6f059e36ea23fb1757624f0900a9f4dd24f946bcdf71b9c779ce604d6a1bafef"
+      "sha256": "d789744ead83fcfb838ff076f362b08b3ef19ca288e1a922bdf677466091be0e"
     },
     {
       "start": "function changeScore(",
       "end": "function renderScore(){",
-      "sha256": "93cd597e99ffe4158514dc1a9e932b4cd3870d7eb3b78991efa8f6f7574995ce"
+      "sha256": "424c7fddcd1c7246160722d8815c978751cec277e33be9cbc0bf2e7039dbc3db"
     },
     {
       "start": "function renderScore(){",
       "end": "function individualHtml(){",
-      "sha256": "9c2477e409e9181cbfb5b62d9ee11ba0b9705f499879140909db798b0e13a963"
+      "sha256": "61861644818899eaab65309d337c75b02115746cb21a769adb695f2614d1386c"
     },
     {
       "start": "function vegasLiveScoreboardHtml(",
@@ -21,5 +21,5 @@
       "sha256": "898cc8e82683bf302cd778bdbdd8129df6827fcc9b5baa85ffaf9e78e8627076"
     }
   ],
-  "vegasModule": "2524506b3fe64e0d6b1cbae3db8a73aebe77f07ed19f152452ae147e4688951a"
+  "vegasModule": "b6912b788cc5e279d0911bbbe49cfce1ed593c9a84d64f7508f29fb169959138"
 }
