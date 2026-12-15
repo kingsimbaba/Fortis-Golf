@@ -564,6 +564,20 @@ th{color:var(--muted)}
 #admin details.admin-panel>summary,#adminAdvancedTools>summary{cursor:pointer;font-size:1.05rem;font-weight:600;min-height:44px;line-height:44px;}
 #admin details.admin-panel[open]>summary{margin-bottom:12px;}
 #admin details.admin-panel>.card{box-shadow:none;margin:12px 0;}
+#setup{max-width:640px;margin-inline:auto}
+#setup .setup-card{padding:12px;margin:10px 0}
+.setup-heading,.setup-course-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+.setup-heading button{width:auto;min-height:44px}
+.setup-heading h1,.setup-heading h2{margin:0}
+.setup-course-row{align-items:end}
+#setup #playerInputs>div{display:grid;grid-template-columns:3.5em minmax(0,1fr);align-items:center;gap:8px;margin-top:6px}
+#setup #playerInputs>div{grid-template-columns:minmax(0,1fr) minmax(0,0.65fr)}
+#setup #playerInputs>div>label{grid-column:1/-1;margin:0}
+#setup details>summary{cursor:pointer;min-height:44px;padding:10px 0;align-content:center}
+#setup summary span{float:right;max-width:67%;text-align:right;color:var(--muted)}
+#setup .setup-settings details+details{border-top:1px solid var(--line)}
+.setup-start{position:sticky;bottom:calc(80px + env(safe-area-inset-bottom));padding:6px 0;z-index:2}
+.setup-start button{width:100%;min-height:48px}
 </style>
 <link rel="stylesheet" href="styles/fortis-design.css?v=2026.10.03.02">
 </head><body>
@@ -581,7 +595,15 @@ th{color:var(--muted)}
 <button type="button" class="btn2" onclick="leavePasswordReset()">返回登入</button>
 </div></section>
 
-<section id="home" class="page hidden"><div id="homeContent"></div><div class="card"><button class="btn2" onclick="FortisPeoriaUI.openList().catch(e=>alert(e.message))">賽事成績</button><button class="btn2" onclick="showVegasHistory()">Vegas 回合紀錄</button><div id="vegasHistory"></div><button class="btn2" onclick="FortisHighLowUI.history('highLowTotal')">High-Low-Total 回合紀錄</button><button class="btn2" onclick="FortisHighLowUI.history('highLow')">High-Low 回合紀錄</button><div id="highLowHistory"></div></div></section><section id="peoriaPage" class="page hidden"><div id="peoriaContent"></div></section><section id="setup" class="page hidden"><div class="card" style="display:flex;align-items:center;gap:10px"><button class="btn2" style="width:auto;padding:9px 13px;min-height:38px" onclick="showPage('home')">← 返回首頁</button><div><b>建立新回合</b><div class="small">完成設定後即可開始計分</div></div></div><div class="card"><h2>資料庫狀態</h2><div id="dbStatus" class="small">連線中…</div></div><div class="card"><div class="card"><h2>顯示設定</h2><label>主題</label><select id="themeSelector" onchange="changeTheme()"><option value="dark">深色</option><option value="light">淺色</option><option value="contrast">高對比</option></select></div><h2>新回合</h2><div class="grid"><div><label>國家</label>
+<section id="home" class="page hidden"><div id="homeContent"></div><div class="card"><button class="btn2" onclick="FortisPeoriaUI.openList().catch(e=>alert(e.message))">賽事成績</button><button class="btn2" onclick="showVegasHistory()">Vegas 回合紀錄</button><div id="vegasHistory"></div><button class="btn2" onclick="FortisHighLowUI.history('highLowTotal')">High-Low-Total 回合紀錄</button><button class="btn2" onclick="FortisHighLowUI.history('highLow')">High-Low 回合紀錄</button><div id="highLowHistory"></div></div></section><section id="peoriaPage" class="page hidden"><div id="peoriaContent"></div></section><section id="setup" class="page hidden">
+  <div class="setup-heading"><button class="btn2" onclick="showPage('home')">← 返回首頁</button><h1>開始新回合</h1></div>
+  <div class="card setup-card">
+    <div class="setup-course-row">
+      <div><label for="course">球場</label><select id="course"></select></div>
+      <div><label for="roundStartHole">起始洞</label><select id="roundStartHole"><option value="0">第 1 洞</option><option value="1">第 2 洞</option><option value="2">第 3 洞</option><option value="3">第 4 洞</option><option value="4">第 5 洞</option><option value="5">第 6 洞</option><option value="6">第 7 洞</option><option value="7">第 8 洞</option><option value="8">第 9 洞</option><option value="9">第 10 洞</option><option value="10">第 11 洞</option><option value="11">第 12 洞</option><option value="12">第 13 洞</option><option value="13">第 14 洞</option><option value="14">第 15 洞</option><option value="15">第 16 洞</option><option value="16">第 17 洞</option><option value="17">第 18 洞</option></select></div>
+    </div>
+    <div id="comboBox" class="hidden"><label id="comboLabel">組合</label><select id="combo"></select></div>
+    <details><summary>搜尋與篩選球場</summary><label>國家</label>
 <select id="country" onchange="updateCourseFilters()"></select>
 
 <label>地區</label>
@@ -600,21 +622,29 @@ th{color:var(--muted)}
 <label>搜尋球場</label>
 <input id="courseSearch" placeholder="輸入球場名稱..." oninput="setupCourseSelect()">
 
-<label>球場</label>
-<select id="course"></select>
 <button class="btn2" style="margin-top:10px" onclick="detectNearbyCourse()">📍 偵測附近球場</button>
-<div id="gpsCourseStatus" class="gps-status small">尚未使用 GPS 偵測。</div></div><div id="comboBox" class="hidden"><label id="comboLabel">組合</label><select id="combo"></select></div><div><label>備註</label><input id="roundNote" placeholder="週日球局"></div></div><p class="small">球場有超過18個洞，請選擇擊球的兩個場地.</p></div>
-<div class="card"><fieldset id="gameChoices"><legend>本組玩法（可複選）</legend><label class="toggle"><input type="checkbox" data-game-choice value="individual8421" checked onchange="FortisHighLowUI.setup()">8421（預設）</label><label class="toggle"><input type="checkbox" data-game-choice value="vegas" onchange="FortisHighLowUI.setup()">Vegas</label><label class="toggle"><input type="checkbox" data-game-choice value="highLowTotal" onchange="FortisHighLowUI.setup()">High-Low-Total</label><label class="toggle"><input type="checkbox" data-game-choice value="highLow" onchange="FortisHighLowUI.setup()">High-Low</label></fieldset><select id="gameMode" hidden aria-hidden="true" onchange="FortisHighLowUI.setup()"><option value="individual8421" selected>8421（預設）</option><option value="vegas">Vegas</option><option value="highLowTotal">High-Low-Total（獨立）</option><option value="highLow">High-Low（獨立）</option></select><div id="vegasDrawSetup" hidden><div id="vegasPairingChoice"><label for="vegasPairingMethod">Vegas 第一洞配對方式</label><select id="vegasPairingMethod" onchange="FortisHighLowUI.pairingSetup()"><option value="distance" selected>開球距離</option><option value="draw">抽籤（手動配對）</option></select></div><div id="vegasManualPairing" hidden><p>抽籤後選擇第一隊的兩位球員，另外兩位自動成為第二隊。</p><label for="vegasTeamA0">第一隊 · 球員 1</label><select id="vegasTeamA0" onchange="FortisHighLowUI.pairingSetup()"><option value="">請選擇球員</option></select><label for="vegasTeamA1">第一隊 · 球員 2</label><select id="vegasTeamA1" onchange="FortisHighLowUI.pairingSetup()"><option value="">請選擇球員</option></select><p id="vegasTeamB" aria-live="polite">第二隊：選好第一隊後顯示</p><p class="small">抽籤僅適用 Vegas 單獨玩法，不需再填開球距離。</p></div><p id="vegasDistanceNote">依下方開球距離順序 1+4 對 2+3，不需抽籤。Vegas 從第 1 洞開始。</p></div><div id="highLowPairingSetup" hidden><label for="highLowPairingMethod">High-Low / High-Low-Total 配對方式</label><select id="highLowPairingMethod" onchange="FortisHighLowUI.pairingSetup()"><option value="distance">距離＋桿數配對（預設）</option><option value="666">6-6-6（每六洞換搭檔）</option></select><div id="highLowFixedPartners" hidden><label id="highLowPartnerFirstLabel" for="highLowPartnerFirst">前六洞：第一位球員的搭檔</label><select id="highLowPartnerFirst" onchange="FortisHighLowUI.pairingSetup()"><option value="1">球員 B</option><option value="2">球員 C</option><option value="3">球員 D</option></select><label id="highLowPartnerSecondLabel" for="highLowPartnerSecond">中六洞：第一位球員的搭檔</label><select id="highLowPartnerSecond" onchange="FortisHighLowUI.pairingSetup()"><option value="2">球員 C</option><option value="3">球員 D</option></select><p class="small">後六洞搭檔自動安排。</p></div><div id="highLowPairingPreview" class="small" aria-live="polite"></div></div><label>球員人數</label>
-<select id="playerCount" onchange="makePlayers(); renderMatchups();">
+<div id="gpsCourseStatus" class="gps-status small">尚未使用 GPS 偵測。</div></div></details>
+  </div>
+  <div class="card setup-card">
+    <div class="setup-heading"><h2 id="setupPlayersTitle">球員</h2><button class="btn2" onclick="loadLastGroup()">載入上一場</button></div>
+    <label for="playerCount">球員人數</label><select id="playerCount" onchange="makePlayers(); renderMatchups();">
   <option value="4" selected>4 位球員</option>
   <option value="3">3 位球員</option>
   <option value="2">2 位球員</option>
   <option value="1">1 位球員（個人計分）</option>
-</select><h2 id="playerSetupHeading">球員 + 第一洞開球距離</h2><div class="grid4" id="playerInputs"></div><div class="grid" style="margin-top:12px"><button class="btn2" onclick="loadLastGroup()">載入上一場</button><button class="btn2" onclick="renderMatchups()">載入個人對戰</button><button onclick="startRound()">開始回合</button></div><p class="small"><span id="gameModeNote">可同時勾選四種玩法；只輸入一次桿數，各玩法分開計分，個人對戰只計算一次。</span></p></div>
-<div class="card" id="individualMatchupCard"><h2>個人對戰</h2><label class="toggle">
+</select><div id="playerInputs"></div>
+  </div>
+  <div class="card setup-card setup-settings">
+    <details id="individualMatchupCard"><summary>個人對戰 <span id="setupBattleSummary"></span></summary><label class="toggle">
   <input type="checkbox" id="useIndividualMatchups" checked onchange="toggleIndividualMatchups(this.checked)">
   啟用個人對戰
-</label><label for="countPar3Strokes">個人對戰模式</label><select id="countPar3Strokes"><option value="standard">Par 3 最後算</option><option value="scorecard">球場規定</option><option value="scorecardNoBonus">球場規定不算鳥跟鷹</option><option value="taipei">先讓4桿再讓5桿最後讓3桿洞</option></select><p class="small">僅影響個人對戰。除「球場規定不算鳥跟鷹」外，皆計算博蒂、老鷹及信天翁獎勵。</p><div id="matchupSetup" class="small">請先輸入球員，然後點選載入個人對戰。</div></div></section>
+</label><label for="countPar3Strokes">個人對戰模式</label><select id="countPar3Strokes"><option value="standard">Par 3 最後算</option><option value="scorecard">球場規定</option><option value="scorecardNoBonus">球場規定不算鳥跟鷹</option><option value="taipei">先讓4桿再讓5桿最後讓3桿洞</option></select><p class="small">僅影響個人對戰。除「球場規定不算鳥跟鷹」外，皆計算博蒂、老鷹及信天翁獎勵。</p><div id="matchupSetup" class="small">請先輸入球員，然後點選載入個人對戰。</div><button class="btn2" onclick="renderMatchups()">載入個人對戰</button></details>
+    <details><summary>遊戲 <span id="setupGameSummary"></span></summary><fieldset id="gameChoices"><legend>本組玩法（可複選）</legend><label class="toggle"><input type="checkbox" data-game-choice value="individual8421" checked onchange="FortisHighLowUI.setup()">8421（預設）</label><label class="toggle"><input type="checkbox" data-game-choice value="vegas" onchange="FortisHighLowUI.setup()">Vegas</label><label class="toggle"><input type="checkbox" data-game-choice value="highLowTotal" onchange="FortisHighLowUI.setup()">High-Low-Total</label><label class="toggle"><input type="checkbox" data-game-choice value="highLow" onchange="FortisHighLowUI.setup()">High-Low</label></fieldset><select id="gameMode" hidden aria-hidden="true" onchange="FortisHighLowUI.setup()"><option value="individual8421" selected>8421（預設）</option><option value="vegas">Vegas</option><option value="highLowTotal">High-Low-Total（獨立）</option><option value="highLow">High-Low（獨立）</option></select><p class="small" id="gameModeNote">可複選玩法。桿數只需輸入一次。</p></details>
+    <details id="setupPairing"><summary>首洞配對 <span id="setupPairingSummary"></span></summary><div id="vegasDrawSetup" hidden><div id="vegasPairingChoice"><label for="vegasPairingMethod">Vegas 第一洞配對方式</label><select id="vegasPairingMethod" onchange="FortisHighLowUI.pairingSetup()"><option value="distance" selected>開球距離</option><option value="draw">抽籤（手動配對）</option></select></div><div id="vegasManualPairing" hidden><p>抽籤後選擇第一隊的兩位球員，另外兩位自動成為第二隊。</p><label for="vegasTeamA0">第一隊 · 球員 1</label><select id="vegasTeamA0" onchange="FortisHighLowUI.pairingSetup()"><option value="">請選擇球員</option></select><label for="vegasTeamA1">第一隊 · 球員 2</label><select id="vegasTeamA1" onchange="FortisHighLowUI.pairingSetup()"><option value="">請選擇球員</option></select><p id="vegasTeamB" aria-live="polite">第二隊：選好第一隊後顯示</p><p class="small">抽籤僅適用 Vegas 單獨玩法，不需再填開球距離。</p></div><p id="vegasDistanceNote">依下方開球距離順序 1+4 對 2+3，不需抽籤。</p></div><div id="highLowPairingSetup" hidden><label for="highLowPairingMethod">High-Low / High-Low-Total 配對方式</label><select id="highLowPairingMethod" onchange="FortisHighLowUI.pairingSetup()"><option value="distance">距離＋桿數配對（預設）</option><option value="666">6-6-6（每六洞換搭檔）</option></select><div id="highLowFixedPartners" hidden><label id="highLowPartnerFirstLabel" for="highLowPartnerFirst">前六洞：第一位球員的搭檔</label><select id="highLowPartnerFirst" onchange="FortisHighLowUI.pairingSetup()"><option value="1">球員 B</option><option value="2">球員 C</option><option value="3">球員 D</option></select><label id="highLowPartnerSecondLabel" for="highLowPartnerSecond">中六洞：第一位球員的搭檔</label><select id="highLowPartnerSecond" onchange="FortisHighLowUI.pairingSetup()"><option value="2">球員 C</option><option value="3">球員 D</option></select><p class="small">後六洞搭檔自動安排。</p></div><div id="highLowPairingPreview" class="small" aria-live="polite"></div></div></details>
+    <details><summary>其他設定</summary><label for="roundNote">備註</label><input id="roundNote" placeholder="週日球局"><label for="themeSelector">主題</label><select id="themeSelector" onchange="changeTheme()"><option value="dark">深色</option><option value="light">淺色</option><option value="contrast">高對比</option></select><div id="dbStatus" class="small">連線中…</div></details>
+  </div>
+  <div class="setup-start"><button onclick="startRound()">開始回合</button></div>
+</section>
 <section id="scorePage" class="page hidden"><div id="scoreContent"></div></section><section id="liveViewer" class="page hidden">
   <div id="liveViewerContent"></div>
 </section><section id="costs" class="page hidden"><div id="personalCostsContent"></div></section><section id="summary" class="page hidden"><div id="summaryContent"></div></section><section id="data" class="page hidden"><div class="card"><h2>資料庫</h2><button class="btn2" onclick="forceFullSync(this)">重新同步資料</button><div id="dataView" class="small" style="margin-top:10px"></div></div></section><section id="admin" class="page hidden"><div id="adminContent"></div><details class="card admin-panel"><summary>球場照片</summary><div id="coursePhotosAdmin" class="card"></div></details></section></div>
@@ -1207,17 +1237,34 @@ function makePlayers(){
   for(let i=0;i<n;i++){
     box.insertAdjacentHTML('beforeend',`
       <div>
-        <label>球員 ${i+1}</label>
+        <label for="p${i}">球員 ${i+1}</label>
         <input id="p${i}" value="${names[i]||''}" oninput="FortisHighLowUI.pairingSetup()">
-        <div data-driving-distance><label for="r${i}">第一洞開球距離</label>
+        <div data-driving-distance><label for="r${i}">球員 ${i+1} 開球距離順序</label>
         <select id="r${i}">
           ${[1,2,3,4].slice(0,n).map(x=>`<option>${x}</option>`).join('')}
         </select></div>
       </div>
     `);
   }
+
   FortisHighLowUI.pairingSetup();
+  updateSetupSummary();
 }
+function updateSetupSummary(){
+  const games=[...document.querySelectorAll('#gameChoices input:checked')];
+  const names={individual8421:'8421',vegas:'Vegas',highLowTotal:'High-Low-Total',highLow:'High-Low'};
+  const solo=document.getElementById('playerCount').value==='1';
+  document.getElementById('setupGameSummary').textContent=solo?'個人計分':games.map(game=>names[game.value]).join(' · ');
+  const mode=document.getElementById('countPar3Strokes');
+  const enabled=!solo&&document.getElementById('useIndividualMatchups').checked;
+  const count=document.querySelectorAll('#matchupSetup input[type=checkbox]:checked').length;
+  document.getElementById('setupBattleSummary').textContent=enabled?(count?count+' 組 · ':'')+mode.selectedOptions[0].text:'未啟用';
+  const draw=games.length===1&&games[0].value==='vegas'&&document.getElementById('vegasPairingMethod').value==='draw';
+  const fixed=games.some(game=>game.value.startsWith('highLow'))&&document.getElementById('highLowPairingMethod').value==='666';
+  document.getElementById('setupPairing').hidden=solo||!games.length;
+  document.getElementById('setupPairingSummary').textContent=draw?'抽籤':fixed?'6-6-6':'開球距離';
+}
+document.getElementById('setup').addEventListener('change',updateSetupSummary);
 function getRecentCourses(){
   try{
     return JSON.parse(localStorage.getItem('recentCourses') || '[]');
@@ -1757,7 +1804,7 @@ function currentPlayers(){
       document.getElementById('p'+i).value.trim() || `球員 ${i+1}`
     );
 }
-function loadLastGroup(){let rid=db.rounds?.[0]?.id; if(!rid)return alert('找不到上一場回合。'); let names=[...new Set(db.scores.filter(s=>s.round_id===rid).map(s=>s.player_name))].slice(0,4); if(names.length<4)return alert('無法從上一場找到 4 位球員。'); names.forEach((n,i)=>document.getElementById('p'+i).value=n); FortisHighLowUI.pairingSetup(); renderMatchups(); alert('已載入上一組球員：'+names.join(', '));}
+function loadLastGroup(){let rid=db.rounds?.[0]?.id; if(!rid)return alert('找不到上一場回合。'); let names=[...new Set(db.scores.filter(s=>s.round_id===rid).map(s=>s.player_name))].slice(0,4); if(names.length<4)return alert('無法從上一場找到 4 位球員。'); names.forEach((n,i)=>document.getElementById('p'+i).value=n); FortisHighLowUI.pairingSetup(); renderMatchups(); updateSetupSummary(); alert('已載入上一組球員：'+names.join(', '));}
 function pairKey(a,b){return [a,b].sort().join('___')}
 function findMatchup(a,b){let rec=db.matchups.find(m=>pairKey(m.giver,m.receiver)===pairKey(a,b)); if(rec) return {id:rec.id,a,b,active:true,giver:rec.giver,receiver:rec.receiver,strokes:+rec.holes_given||0}; return {id:null,a,b,active:true,giver:a,receiver:b,strokes:0};}
 function renderMatchups(){if(currentPlayers().length===1){document.getElementById('matchupSetup').textContent='單人計分不使用個人對戰。';return;}if(!useIndividualMatchups){
@@ -1766,7 +1813,7 @@ function renderMatchups(){if(currentPlayers().length===1){document.getElementByI
   return;
 }
                           
-  let p=currentPlayers(), pairs=[]; for(let i=0;i<p.length;i++) for(let j=i+1;j<p.length;j++) pairs.push(findMatchup(p[i],p[j])); let html=''; pairs.forEach((m,idx)=>{html+=`<div class="match"><label class="toggle"><input type="checkbox" id="mAct${idx}" checked> ${m.a} vs ${m.b}</label><div class="grid"><div><label>Giver</label><select id="mG${idx}"><option ${m.giver===m.a?'selected':''}>${m.a}</option><option ${m.giver===m.b?'selected':''}>${m.b}</option></select></div><div><label>Receiver</label><select id="mR${idx}"><option ${m.receiver===m.a?'selected':''}>${m.a}</option><option ${m.receiver===m.b?'selected':''}>${m.b}</option></select></div><div><label>Current holes given</label><input type="number" id="mS${idx}" value="${m.strokes}"></div><div><label>Saved</label><input disabled value="${m.strokes?m.giver+' gives '+m.receiver+' '+m.strokes:'Scratch / new matchup'}"></div></div></div>`}); document.getElementById('matchupSetup').innerHTML=html;}
+  let p=currentPlayers(), pairs=[]; for(let i=0;i<p.length;i++) for(let j=i+1;j<p.length;j++) pairs.push(findMatchup(p[i],p[j])); let html=''; pairs.forEach((m,idx)=>{html+=`<div class="match"><label class="toggle"><input type="checkbox" id="mAct${idx}" checked> ${m.a} vs ${m.b}</label><div class="grid"><div><label>Giver</label><select id="mG${idx}"><option ${m.giver===m.a?'selected':''}>${m.a}</option><option ${m.giver===m.b?'selected':''}>${m.b}</option></select></div><div><label>Receiver</label><select id="mR${idx}"><option ${m.receiver===m.a?'selected':''}>${m.a}</option><option ${m.receiver===m.b?'selected':''}>${m.b}</option></select></div><div><label>Current holes given</label><input type="number" id="mS${idx}" value="${m.strokes}"></div><div><label>Saved</label><input disabled value="${m.strokes?m.giver+' gives '+m.receiver+' '+m.strokes:'Scratch / new matchup'}"></div></div></div>`}); document.getElementById('matchupSetup').innerHTML=html;updateSetupSummary();}
 function toggleIndividualMatchups(on){
   useIndividualMatchups=on;
 
@@ -2252,8 +2299,10 @@ let selected組合=
     created:new Date().toISOString()
   };
 
-  let startHole = selectedGames.includes('vegas')?"1":prompt("從第幾洞開始？（1–18）", "1");
-  let startHoleIndex = Math.max(0, Math.min(17, (+startHole || 1) - 1));
+  const startHoleIndex = Number(document.getElementById('roundStartHole').value);
+  if(selectedGames.includes('vegas')&&startHoleIndex!==0){
+    round.playingOrder=Array.from({length:18},(_,i)=>(startHoleIndex+i)%18);
+  }
 
 round.startHoleIndex = startHoleIndex;
 roundHole = startHoleIndex;
@@ -5238,7 +5287,7 @@ function showPage(id){
     renderAdmin();
     setTimeout(renderProductionInfrastructureCard,0);
   }
-  if(id==='setup') renderRecentCourses();
+  if(id==='setup'){renderRecentCourses();updateSetupSummary();}
 }
 function changeTheme(){
   const mode=document.getElementById('themeSelector')?.value||'dark';
@@ -5469,16 +5518,18 @@ function vegasLiveScoreboardHtml(r,h){
  const names=team=>team.map(i=>esc(r.players[i])).join(' + ');
  const pairingText=p=>`${names(p.team1)} vs ${names(p.team2)}`;
  const deltas=v=>r.players.map((_,i)=>v.team1.includes(i)?v.points:-v.points);
- const running=r.players.map(()=>0),next=h<17?FortisVegas.pairing(r,h+1):null;
+ const order=FortisGameModes.playingOrder(r);
+ const nextHole=order[order.indexOf(h)+1];
+ const running=r.players.map(()=>0),next=nextHole===undefined?null:FortisVegas.pairing(r,nextHole);
  return `<section id="vegasLiveScoreboard" class="card" aria-label="Vegas 累計點數與配對"><h2>Vegas 累計點數</h2>
  ${r.players.map((_,i)=>i).sort((a,b)=>result.totals[b]-result.totals[a]).map((i,k)=>`<div class="leader-row" style="padding:8px 10px;margin:5px 0"><div>${k+1}. <b>${esc(r.players[i])}</b></div><div class="score" style="font-size:22px">${sign(result.totals[i])}</div></div>`).join('')}
  <p><b>本洞配對：</b>${pair?pairingText(pair):'請先完成之前各洞四位球員的桿數。'}</p>
- ${h<17?`<p><b>第 ${h+2} 洞配對：</b>${next?pairingText(next):'完成本洞後顯示'}</p>`:''}
+ ${nextHole!==undefined?`<p><b>第 ${nextHole+1} 洞配對：</b>${next?pairingText(next):'完成本洞後顯示'}</p>`:''}
  <details><summary>查看本洞與逐洞明細</summary>
- <p class="small">第 1 洞依抽籤配對；之後依前一洞桿數由低到高排序，平手保留先前順序。第 1 + 4 位 vs 第 2 + 3 位。</p>
+ <p class="small">起始洞依設定配對；之後依前一洞桿數由低到高排序，平手保留先前順序。第 1 + 4 位 vs 第 2 + 3 位。</p>
  ${row?`<p>組合數 ${row.t1} vs ${row.t2} · ${Math.abs(row.difference)} × ${row.multiplier} = ${Math.abs(row.points)} 點／人${row.points===0?' · 平手':''}</p>`:'<p>本洞點數待定：請完成本洞及之前各洞四位球員的桿數。</p>'}
  <p class="small">每格顯示「本洞點數（累計）」。修改之前的桿數，之後的配對及點數會同步重算。</p>
- <div class="scroll"><table><thead><tr><th>洞</th><th>配對與組合數</th>${r.players.map(name=>`<th>${esc(name)}</th>`).join('')}</tr></thead><tbody>${result.rows.map((v,index)=>{
+ <div class="scroll"><table><thead><tr><th>洞</th><th>配對與組合數</th>${r.players.map(name=>`<th>${esc(name)}</th>`).join('')}</tr></thead><tbody>${order.map(index=>{const v=result.rows[index];
   if(!v&&index!==h)return '';
   const points=v?deltas(v):null;if(points)points.forEach((n,i)=>running[i]+=n);
   return `<tr${index===h?' aria-current="true"':''}><td>${index+1}</td><td>${v?`${pairingText(v)} · ${v.t1} vs ${v.t2} · ×${v.multiplier}`:'待完成'}</td>${r.players.map((_,i)=>`<td>${points?`${sign(points[i])} (${sign(running[i])})`:'—'}</td>`).join('')}</tr>`;
