@@ -576,8 +576,8 @@ th{color:var(--muted)}
 #setup details>summary{cursor:pointer;min-height:44px;padding:10px 0;align-content:center}
 #setup summary span{float:right;max-width:67%;text-align:right;color:var(--muted)}
 #setup .setup-settings details+details{border-top:1px solid var(--line)}
-.setup-start{position:sticky;bottom:calc(80px + env(safe-area-inset-bottom));padding:6px 0;z-index:2}
-.setup-start button{width:100%;min-height:48px}
+#setup .setup-start{margin:12px 0 0}
+#setup .setup-start button{width:100%;min-height:48px}
 </style>
 <link rel="stylesheet" href="styles/fortis-design.css?v=2026.10.03.02">
 </head><body>
@@ -623,7 +623,7 @@ th{color:var(--muted)}
 <input id="courseSearch" placeholder="輸入球場名稱..." oninput="setupCourseSelect()">
 
 <button class="btn2" style="margin-top:10px" onclick="detectNearbyCourse()">📍 偵測附近球場</button>
-<div id="gpsCourseStatus" class="gps-status small">尚未使用 GPS 偵測。</div></div></details>
+<div id="gpsCourseStatus" class="gps-status small">尚未使用 GPS 偵測。</div></details>
   </div>
   <div class="card setup-card">
     <div class="setup-heading"><h2 id="setupPlayersTitle">球員</h2><button class="btn2" onclick="loadLastGroup()">載入上一場</button></div>
@@ -643,7 +643,7 @@ th{color:var(--muted)}
     <details id="setupPairing"><summary>首洞配對 <span id="setupPairingSummary"></span></summary><div id="vegasDrawSetup" hidden><div id="vegasPairingChoice"><label for="vegasPairingMethod">Vegas 第一洞配對方式</label><select id="vegasPairingMethod" onchange="FortisHighLowUI.pairingSetup()"><option value="distance" selected>開球距離</option><option value="draw">抽籤（手動配對）</option></select></div><div id="vegasManualPairing" hidden><p>抽籤後選擇第一隊的兩位球員，另外兩位自動成為第二隊。</p><label for="vegasTeamA0">第一隊 · 球員 1</label><select id="vegasTeamA0" onchange="FortisHighLowUI.pairingSetup()"><option value="">請選擇球員</option></select><label for="vegasTeamA1">第一隊 · 球員 2</label><select id="vegasTeamA1" onchange="FortisHighLowUI.pairingSetup()"><option value="">請選擇球員</option></select><p id="vegasTeamB" aria-live="polite">第二隊：選好第一隊後顯示</p><p class="small">抽籤僅適用 Vegas 單獨玩法，不需再填開球距離。</p></div><p id="vegasDistanceNote">依下方開球距離順序 1+4 對 2+3，不需抽籤。</p></div><div id="highLowPairingSetup" hidden><label for="highLowPairingMethod">High-Low / High-Low-Total 配對方式</label><select id="highLowPairingMethod" onchange="FortisHighLowUI.pairingSetup()"><option value="distance">距離＋桿數配對（預設）</option><option value="666">6-6-6（每六洞換搭檔）</option></select><div id="highLowFixedPartners" hidden><label id="highLowPartnerFirstLabel" for="highLowPartnerFirst">前六洞：第一位球員的搭檔</label><select id="highLowPartnerFirst" onchange="FortisHighLowUI.pairingSetup()"><option value="1">球員 B</option><option value="2">球員 C</option><option value="3">球員 D</option></select><label id="highLowPartnerSecondLabel" for="highLowPartnerSecond">中六洞：第一位球員的搭檔</label><select id="highLowPartnerSecond" onchange="FortisHighLowUI.pairingSetup()"><option value="2">球員 C</option><option value="3">球員 D</option></select><p class="small">後六洞搭檔自動安排。</p></div><div id="highLowPairingPreview" class="small" aria-live="polite"></div></div></details>
     <details><summary>其他設定</summary><label for="roundNote">備註</label><input id="roundNote" placeholder="週日球局"><label for="themeSelector">主題</label><select id="themeSelector" onchange="changeTheme()"><option value="dark">深色</option><option value="light">淺色</option><option value="contrast">高對比</option></select><div id="dbStatus" class="small">連線中…</div></details>
   </div>
-  <div class="setup-start"><button onclick="startRound()">開始回合</button></div>
+  <div class="setup-start"><button type="button" onclick="startRound()">開始回合</button></div>
 </section>
 <section id="scorePage" class="page hidden"><div id="scoreContent"></div></section><section id="liveViewer" class="page hidden">
   <div id="liveViewerContent"></div>
