@@ -10,7 +10,7 @@
   
 <script src="/scripts/weather.js?v=2026.12.07.01"></script><link rel="stylesheet" href="/styles/weather.css?v=2026.12.07.01">
 <script src="/scripts/personal-round-amounts.js?v=2026.11.01.07"></script><link rel="stylesheet" href="/styles/personal-round-amounts.css?v=2026.11.01.07">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/error-monitor.js?v=2026.12.02.03"></script><script src="/scripts/sync-status.js?v=2026.12.02.02"></script><script src="/scripts/backup-validation.js?v=2026.12.02.02"></script><script src="/scripts/reliable-save.js?v=2026.12.10.03"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.10.03"></script><script src="/scripts/high-low.js?v=2026.12.10.03"></script><script src="/scripts/high-low-ui.js?v=2026.12.15.02"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/error-monitor.js?v=2026.12.02.03"></script><script src="/scripts/sync-status.js?v=2026.12.02.02"></script><script src="/scripts/backup-validation.js?v=2026.12.02.02"></script><script src="/scripts/reliable-save.js?v=2026.12.10.03"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.10.03"></script><script src="/scripts/high-low.js?v=2026.12.10.03"></script><script src="/scripts/high-low-ui.js?v=2026.12.15.03"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -48,6 +48,8 @@ button{background:linear-gradient(135deg,#2f855a,#38a169);border:0;font-weight:9
 #scoreContent .live-score-header-row{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px}
 #scoreContent .live-score-actions{display:flex;flex-wrap:wrap;gap:6px}
 #scoreContent .live-score-actions .btn2{width:auto;padding:9px 11px;margin:0;font-size:13px;min-height:44px}
+#scoreContent .live-hole-pairing{margin:0 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+#scoreContent .live-hole-pairing h4,#scoreContent .live-hole-pairing p{margin:3px 0}
 #scoreContent .score-hole-picker{margin-top:8px}
 #scoreContent .score-hole-picker button{min-width:0;padding:9px 3px}
 .leader-row{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;background:#0e1728;border:1px solid var(--line);padding:12px;border-radius:15px;margin:8px 0}
@@ -2871,7 +2873,7 @@ html+=`
   </div>
 </div>`;
 
-  if(round.gameMode==='vegas')html+=vegasLiveScoreboardHtml(round,roundHole);
+  if(round.gameMode==='vegas')html+=vegasLiveScoreboardHtml(round,roundHole,'scores');
 
 let row = c.rows[roundHole];
 
@@ -2903,7 +2905,7 @@ if(round.players.length > 2 && row){
     </div>`;
 }
 
-  html+=`<div class="card"><h2>輸入桿數</h2>`;
+  html+=`<div class="card">${round.gameMode==='vegas'?`<div class="live-hole-pairing" id="legacyVegasPairing"><h4>Vegas</h4>${vegasLiveScoreboardHtml(round,roundHole,'pairing')}</div>`:''}<h2>輸入桿數</h2>`;
 
 for(let i=0;i<round.players.length;i++){
   let val=round.scores[roundHole][i];
@@ -5544,7 +5546,7 @@ function vegas8421ResultsHtml(r){
  const totals=calcFortis(r).totals,esc=adminEscapeHtml;
  return `<div class="card"><h3>Individual 8421 點數</h3>${r.players.map((name,i)=>`<p>${esc(name)}: ${totals[i]}</p>`).join('')}</div>`;
 }
-function vegasLiveScoreboardHtml(r,h){
+function vegasLiveScoreboardHtml(r,h,part='all'){
  const result=FortisVegas.calculate(r),pair=FortisVegas.pairing(r,h),row=result.rows[h];
  const esc=adminEscapeHtml,sign=n=>n>0?'+'+n:String(n);
  const names=team=>team.map(i=>esc(r.players[i])).join(' + ');
@@ -5553,10 +5555,12 @@ function vegasLiveScoreboardHtml(r,h){
  const order=FortisGameModes.playingOrder(r);
  const nextHole=order[order.indexOf(h)+1];
  const running=r.players.map(()=>0),next=nextHole===undefined?null:FortisVegas.pairing(r,nextHole);
+ const pairing=`<p><b>本洞配對：</b>${pair?pairingText(pair):'請先完成之前各洞四位球員的桿數。'}</p>
+ ${nextHole!==undefined?`<p><b>第 ${nextHole+1} 洞配對：</b>${next?pairingText(next):'完成本洞後顯示'}</p>`:''}`;
+ if(part==='pairing')return pairing;
  return `<section id="vegasLiveScoreboard" class="card" aria-label="Vegas 累計點數與配對"><h2>Vegas 累計點數</h2>
  ${r.players.map((_,i)=>i).sort((a,b)=>result.totals[b]-result.totals[a]).map((i,k)=>`<div class="leader-row" style="padding:8px 10px;margin:5px 0"><div>${k+1}. <b>${esc(r.players[i])}</b></div><div class="score" style="font-size:22px">${sign(result.totals[i])}</div></div>`).join('')}
- <p><b>本洞配對：</b>${pair?pairingText(pair):'請先完成之前各洞四位球員的桿數。'}</p>
- ${nextHole!==undefined?`<p><b>第 ${nextHole+1} 洞配對：</b>${next?pairingText(next):'完成本洞後顯示'}</p>`:''}
+ ${part==='all'?pairing:''}
  <details><summary>查看本洞與逐洞明細</summary>
  <p class="small">起始洞依設定配對；之後依前一洞桿數由低到高排序，平手保留先前順序。第 1 + 4 位 vs 第 2 + 3 位。</p>
  ${row?`<p>組合數 ${row.t1} vs ${row.t2} · ${Math.abs(row.difference)} × ${row.multiplier} = ${Math.abs(row.points)} 點／人${row.points===0?' · 平手':''}</p>`:'<p>本洞點數待定：請完成本洞及之前各洞四位球員的桿數。</p>'}

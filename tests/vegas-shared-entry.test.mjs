@@ -37,7 +37,7 @@ test('Vegas adds a separate scoreboard while original score UI and default putts
  vm.runInContext(slice('function vegasLiveScoreboardHtml(','function vegasScoreboardHtml('),ctx);
  vm.runInContext(slice('function renderScore(){','function individualHtml(){'),ctx);
  ctx.round=fixture('individual8421');ctx.renderScore();const expected=box.innerHTML;
- ctx.round=fixture('vegas');ctx.renderScore();assert.match(box.innerHTML,/Vegas 累計點數/);assert.equal(box.innerHTML.replace(/<section id="vegasLiveScoreboard"[\s\S]*?<\/section>/,''),expected);assert.deepEqual(Array.from(ctx.round.putts,row=>Array.from(row)),Array.from({length:18},()=>[2,2,2,2]));
+ ctx.round=fixture('vegas');ctx.renderScore();assert.match(box.innerHTML,/Vegas 累計點數/);assert.equal(box.innerHTML.replace(/<section id="vegasLiveScoreboard"[\s\S]*?<\/section>/,'').replace(/<div class="live-hole-pairing" id="legacyVegasPairing"[\s\S]*?<\/div>/,''),expected);assert.deepEqual(Array.from(ctx.round.putts,row=>Array.from(row)),Array.from({length:18},()=>[2,2,2,2]));
  assert.equal((box.innerHTML.match(/class="team score-entry"/g)||[]).length,4);assert.doesNotMatch(box.innerHTML,/vegasScore[0-9]|跨組/);
 });
 test('Vegas saves normal scores and putts plus a separate results snapshot; retry does not repeat completed legacy writes',async()=>{

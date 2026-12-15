@@ -138,6 +138,8 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  const sections=await page.locator('#scoreContent').evaluate(el=>[...el.children].map(child=>child.id||child.className));
  assert.deepEqual(sections,['card score-hole-header','sharedGrossBoard','highLowBoard','scoreStrokeEntry','individualBattleBoard']);
  assert.deepEqual(await page.locator('#highLowBoard > [data-game-result]').evaluateAll(els=>els.map(el=>el.dataset.gameResult)),selected);
+ assert.match(await page.locator('#scoreStrokeEntry > #liveHolePairings').innerText(),/本洞配對/);
+ assert.doesNotMatch(await page.locator('#highLowBoard').innerText(),/本洞配對：/);
  const grossPlayers=page.locator('#sharedGrossBoard .grid > div');
  assert.ok(await grossPlayers.evaluateAll(els=>els.every(el=>el.offsetTop===els[0].offsetTop)),'all four cumulative totals share one row on mobile');
  assert.ok(await header.getByRole('button',{name:'儲存回合',exact:true}).evaluate(el=>el.getBoundingClientRect().bottom<window.innerHeight));
@@ -154,7 +156,7 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
   if(i===1){
    assert.match(dialogs.at(-1),/跳洞/);
    assert.deepEqual(await page.evaluate(()=>round.playingOrder.slice(0,3)),order.slice(0,3));
-   if(selected.includes('vegas'))assert.match(await page.locator('#vegasLiveScoreboard').innerText(),/Alpha \+ Delta vs Charlie \+ Bravo/);
+   if(selected.includes('vegas'))assert.match(await page.locator('#liveHolePairings').innerText(),/Alpha \+ Delta vs Charlie \+ Bravo/);
    await page.reload();
    await page.locator('#highLowScore0').waitFor();
    assert.equal(await page.evaluate(()=>roundHole),h);
