@@ -17,8 +17,9 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
  const course={id:1,course_name:'TEST2027',display_name:'January Course',country:'Taiwan'};
  const holes=Array.from({length:18},(_,i)=>({id:i+1,course_id:1,hole_number:i+1,par:4,handicap_index:i+1,stroke_eligible:true}));
- let receipt,attempts=0,logins=0,starts=0,cancelStart=true;
- await context.route('**/*',async route=>{
+ let receipt,attempts=0,logins=0,starts=0,cancelStart=true,shares=0,spectatorLink=null,declineSharing=true;
+ const liveToken=n=>'791fd0df-cd6b-4444-89c0-00000000000'+n;
+ const handler=async route=>{
   const req=route.request(),url=new URL(req.url()),path=url.pathname;
   if(url.hostname==='cdn.jsdelivr.net'&&path==='/npm/@supabase/supabase-js@2'){
    return route.fulfill({path:resolve(root,'node_modules/@supabase/supabase-js/dist/umd/supabase.js'),contentType:'text/javascript'});
@@ -31,13 +32,27 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
   }
   if(path==='/auth/v1/user')return route.fulfill({json:user});
   if(path.startsWith('/rest/v1/')){
+   if(path.endsWith('/fortis_spectator_score')){
+    assert.equal(req.headers().authorization,'Bearer synthetic');
+    return route.fulfill({json:spectatorLink?.token===req.postDataJSON().link_token?spectatorLink.snapshot:null});
+   }
    assert.equal(req.headers().authorization,'Bearer '+token);
    const body=req.postDataJSON();
+   if(path.endsWith('/fortis_spectator_publish')){
+    if(body.action==='stop'){spectatorLink=null;return route.fulfill({json:{closed:true}});}
+    if(body.action==='start'&&!spectatorLink)spectatorLink={token:liveToken(++shares)};
+    if(!spectatorLink||body.action==='update'&&body.link_token!==spectatorLink.token)return route.fulfill({json:{token:null}});
+    assert.deepEqual(Object.keys(body.snapshot).sort(),['course','games','hole','players']);
+    assert.doesNotMatch(JSON.stringify(body.snapshot),/only-for-this-fixture|recorderId|matchups|putts|2027 Vegas draw/);
+    spectatorLink.snapshot=body.snapshot;
+    return route.fulfill({json:{token:spectatorLink.token}});
+   }
    if(path.endsWith('/fortis_round_command')){if(body.action==='start')starts++;return route.fulfill({json:{creator_id:user.id}});}
    if(path.endsWith('/fortis_sync_changes'))return route.fulfill({json:{cursor:'1',changes:[]}});
    if(path.endsWith('/fortis_save_round')){
     attempts++; if(attempts===1){receipt=body;return route.fulfill({status:503,body:'Simulated response loss'});}
     assert.deepEqual(body,receipt);
+    spectatorLink=null;
     return route.fulfill({json:{round_id:2027,confirmed:true,already_saved:true}});
    }
    if(receipt&&(path.endsWith('/golf_vegas_rounds')||path.endsWith('/golf_high_low_rounds'))){
@@ -51,7 +66,10 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
   if(!asset.startsWith(root+sep)||!(await stat(asset).catch(()=>null))?.isFile())return route.fulfill({status:404,body:''});
   const contentType=({'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.json':'application/json'})[extname(asset)];
   return route.fulfill({path:asset,...(contentType?{contentType}:{})});
- });
+ };
+ await context.route('**/*',handler);
+ const guestContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,serviceWorkers:'block'});
+ await guestContext.route('**/*',handler);
  const page=await context.newPage();page.setDefaultTimeout(10000);
  const dialogs=[],errors=[];
  page.on('dialog',async d=>{
@@ -59,7 +77,8 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
   if(d.type()==='prompt'){
    if(cancelStart)await d.dismiss();
    else await d.accept(String(first+1));
-  }else await d.accept();
+  }else if(d.type()==='confirm'&&d.message().startsWith('開啟即時分享')&&declineSharing)await d.dismiss();
+  else await d.accept();
  });
  page.on('pageerror',e=>errors.push(String(e)));
  await page.goto(origin);
@@ -132,6 +151,7 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
   assert.equal(await page.evaluate(()=>roundHole),(first+2)%18);
   assert.deepEqual(errors,[]);
   console.log(label+': PASS (mobile scoring section order and hole picker)');
+  await guestContext.close();
   await context.close();
   continue;
  }
@@ -145,6 +165,29 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  assert.ok(await header.getByRole('button',{name:'儲存回合',exact:true}).evaluate(el=>el.getBoundingClientRect().bottom<window.innerHeight));
  if(process.env.SCORE_SCREENSHOT&&label==='Vegas draw')await page.screenshot({path:process.env.SCORE_SCREENSHOT});
  await page.locator('#highLowScore0').waitFor();
+ assert.equal(shares,0,'opening a scorecard must not share it');
+ const share=header.getByRole('button',{name:'分享',exact:true});
+ await share.tap();assert.equal(shares,0,'declining must not share');
+ declineSharing=false;
+ await share.tap();
+ await header.getByRole('button',{name:'停止分享'}).waitFor();
+ assert.equal(shares,1);
+ const spectator=await guestContext.newPage();
+ await spectator.goto(origin+'/?live='+liveToken(1));
+ await spectator.getByRole('heading',{name:/即時戰況/}).waitFor();
+ assert.equal(await spectator.locator('#liveViewerContent button,#liveViewerContent input').count(),0);
+ for(const mode of selected)await spectator.getByRole('heading',{name:({individual8421:'8421',vegas:'Vegas',highLow:'High-Low',highLowTotal:'High-Low-Total'})[mode]+' 點數',exact:true}).waitFor();
+ if(label==='Vegas draw'){
+  await page.locator('#highLowScore0').fill('4');
+  await spectator.getByText('4 桿 · 1/18 洞',{exact:true}).waitFor();
+  await header.getByRole('button',{name:'停止分享'}).tap();
+  await spectator.getByRole('heading',{name:/分享已結束/}).waitFor();
+  await share.tap();
+  await header.getByRole('button',{name:'停止分享'}).waitFor();
+  assert.equal(shares,2);
+  await spectator.goto(origin+'/?live='+liveToken(2));
+  await spectator.getByRole('heading',{name:/即時戰況/}).waitFor();
+ }
  const muted=()=>page.evaluate(()=>{playScoreAnimation=()=>Promise.resolve();});
  await muted();
  const order=[first,(first+2)%18,(first+1)%18,...Array.from({length:15},(_,i)=>(first+i+3)%18)];
@@ -172,6 +215,8 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  await page.locator('#highLowScore0').waitFor();
  await header.getByRole('button',{name:'重試儲存',exact:true}).tap();
  await page.waitForFunction(()=>round===null);
+ await spectator.getByRole('heading',{name:/分享已結束/}).waitFor();
+ await guestContext.close();
  await page.locator('#roundAchievementOverlay').getByRole('button',{name:'完成',exact:true}).tap();
  assert.equal(attempts,2);assert.equal(logins,1);assert.equal(starts,1);
  assert.equal(receipt.payload.scores.length,72);

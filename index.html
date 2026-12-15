@@ -1,5 +1,6 @@
 
 <!doctype html><html lang="en"><head>
+<meta name="referrer" content="no-referrer">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -10,7 +11,7 @@
   
 <script src="/scripts/weather.js?v=2026.12.07.01"></script><link rel="stylesheet" href="/styles/weather.css?v=2026.12.07.01">
 <script src="/scripts/personal-round-amounts.js?v=2026.11.01.07"></script><link rel="stylesheet" href="/styles/personal-round-amounts.css?v=2026.11.01.07">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/error-monitor.js?v=2026.12.02.03"></script><script src="/scripts/sync-status.js?v=2026.12.02.02"></script><script src="/scripts/backup-validation.js?v=2026.12.02.02"></script><script src="/scripts/reliable-save.js?v=2026.12.10.03"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.10.03"></script><script src="/scripts/high-low.js?v=2026.12.10.03"></script><script src="/scripts/high-low-ui.js?v=2026.12.15.03"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/error-monitor.js?v=2026.12.02.03"></script><script src="/scripts/sync-status.js?v=2026.12.02.02"></script><script src="/scripts/backup-validation.js?v=2026.12.02.02"></script><script src="/scripts/reliable-save.js?v=2026.12.10.03"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.10.03"></script><script src="/scripts/high-low.js?v=2026.12.10.03"></script><script src="/scripts/high-low-ui.js?v=2026.12.15.04"></script><script src="/scripts/spectator-scores.js?v=2026.12.15.01"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -2033,6 +2034,57 @@ function getScoringDeviceId(){
 
 let roundActionPending=false;
 const pendingLiveSyncs=new Set();
+function usesLegacyLiveRound(r){
+ return !['vegas','crossGroup','solo','highLowTotal','highLow'].includes(r?.gameMode)&&r?.tournament?.gameKind!=='cross'&&!(r?.selectedGames?.length>1);
+}
+let spectatorQueue=Promise.resolve(),spectatorAction=false,spectatorTimer=null;
+function spectatorRPC(action,r,token=null,snapshot=null){
+ const task=spectatorQueue.catch(()=>{}).then(()=>sb('rpc/fortis_spectator_publish',{method:'POST',body:JSON.stringify({action,sid:r.id,link_token:token,snapshot})}));
+ spectatorQueue=task;
+ return task;
+}
+function updateSpectator(r){
+ if(spectatorAction||typeof FortisSpectator==='undefined'||!FortisSpectator.eligible(r)||!r?.securityVersion||r.recorderId!==currentUser?.id)return;
+ const token=FortisSpectator.get(r);
+ if(!token)return;
+ const request=spectatorRPC('update',r,token,FortisSpectator.snapshot(r,roundHole,calcFortis));
+ pendingLiveSyncs.add(request);
+ request.then(result=>{
+  pendingLiveSyncs.delete(request);
+  if(!result?.token&&FortisSpectator.get(r)===token){FortisSpectator.set(r,null);if(round===r)renderScore();}
+ },()=>pendingLiveSyncs.delete(request));
+}
+async function toggleSpectatorShare(stop=false){
+ if(!round||roundActionPending||spectatorAction||!FortisSpectator.eligible(round)||!requireRoundEditor())return;
+ const r=round,token=FortisSpectator.get(r);
+ if(r.securityVersion!==1||r.recorderId!==currentUser?.id){alert('只有本回合記分員可以分享。');return;}
+ if(stop&&!token)return;
+ if(!stop&&!token&&!confirm('開啟即時分享？\n拿到連結的人可查看球員名稱、本洞桿數、總桿與遊戲點數，不能編輯。回合結束、停止分享或 12 小時後連結失效。'))return;
+ spectatorAction=true;
+ try{
+  const result=await spectatorRPC(stop?'stop':'start',r,token,stop?null:FortisSpectator.snapshot(r,roundHole,calcFortis));
+  if(stop){FortisSpectator.set(r,null);if(round===r)renderScore();return;}
+  if(!FortisSpectator.isToken(result?.token))throw Error('無法建立連結');
+  if(round!==r||roundActionPending)return;
+  FortisSpectator.set(r,result.token);
+  const url=new URL('/',window.location.origin);url.searchParams.set('live',result.token);
+  try{await navigator.clipboard.writeText(url.href);alert('即時分享連結已複製');}catch{prompt('複製此即時分享連結：',url.href);}
+  if(round===r)renderScore();
+ }catch(e){alert(stop?'無法停止分享，請再試一次。':'即時分享目前無法使用，請再試一次。');}
+ finally{spectatorAction=false;}
+}
+async function loadSpectatorLink(token){
+ clearTimeout(spectatorTimer);
+ showPage('liveViewer');
+ document.querySelector('.nav').classList.add('hidden');
+ const box=document.getElementById('liveViewerContent');
+ try{
+  const data=await sb('rpc/fortis_spectator_score',{method:'POST',body:JSON.stringify({link_token:token})});
+  if(!data){box.innerHTML='<div class="card"><h2>此即時分享已結束或連結已失效</h2></div>';return;}
+  box.innerHTML=FortisSpectator.html(data,adminEscapeHtml);
+ }catch{box.innerHTML='<div class="card"><h2>暫時無法更新即時比分</h2><p>正在重試…</p></div>';}
+ spectatorTimer=setTimeout(()=>loadSpectatorLink(token),5000);
+}
 function requireRoundEditor(){
  if(round?.saveEnvelope){alert('回合儲存待確認，請按儲存重試；草稿仍保留。');return false;}
  if(FortisRoundSecurity.canEdit(round,currentUser?.id,currentProfile?.role==='admin'))return true;
@@ -2047,14 +2099,15 @@ function syncLiveRound(){
   pendingLiveSyncs.add(secureUpload);
   secureUpload.then(()=>pendingLiveSyncs.delete(secureUpload),()=>{pendingLiveSyncs.delete(secureUpload);errorMonitor.report('sync_failed');setProductionStatus('記分同步失敗，本機草稿仍保留，請重新同步。','bad');});
   if(round.tournament) queueTournamentSync();
-  if(['vegas','crossGroup','solo','highLowTotal','highLow'].includes(round.gameMode)||round.tournament?.gameKind==='cross')return Promise.resolve();
+    updateSpectator(round);
+  if(!usesLegacyLiveRound(round))return Promise.resolve();
   const request=writeLiveRound();
   pendingLiveSyncs.add(request);
   request.finally(()=>pendingLiveSyncs.delete(request));
   return request;
 }
   async function writeLiveRound(){
-  if(!round||['vegas','crossGroup','solo','highLowTotal','highLow'].includes(round.gameMode)||round.tournament?.gameKind==='cross') return;
+  if(!round||!usesLegacyLiveRound(round))return;
 
   const ticket=roundSync.ticket();
   try{
@@ -2090,7 +2143,7 @@ async function cancelLiveRound(){
     await Promise.allSettled([...pendingLiveSyncs]);
     if(!currentSession) throw new Error('請先登入，再取消即時回合。');
     if(round.securityVersion===1)await sb('rpc/fortis_round_command',{method:'POST',body:JSON.stringify({action:'cancel',sid:round.id})});
-    if(!['vegas','crossGroup','solo','highLowTotal','highLow'].includes(round.gameMode)){
+    if(usesLegacyLiveRound(round)){
     const closed=await sb(`live_rounds?id=eq.${encodeURIComponent(round.id)}`,{
       method:'PATCH',
       body:JSON.stringify({active:false,updated_at:new Date().toISOString()})
@@ -2110,7 +2163,7 @@ async function cancelLiveRound(){
 }
 
 async function endActiveScoringSession(){
-  if(!round?.id||!currentSession||['vegas','crossGroup','solo','highLowTotal','highLow'].includes(round.gameMode)||round.tournament?.gameKind==='cross')return;
+  if(!round?.id||!currentSession||!usesLegacyLiveRound(round))return;
   try{
     await sb(`live_rounds?id=eq.${encodeURIComponent(round.id)}`,{
       method:'PATCH',
@@ -2124,7 +2177,9 @@ setInterval(()=>{
 },25000);
 
 async function loadLiveRound(roundId){
+  if(FortisSpectator.isToken(roundId))return loadSpectatorLink(roundId);
   try{
+    if(!/^\d{1,19}$/.test(roundId))throw Error('Invalid live round');
     const rows = await sb(`live_rounds?id=eq.${roundId}&select=*`);
 
     if(!rows || !rows.length){
