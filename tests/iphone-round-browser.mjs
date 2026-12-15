@@ -60,7 +60,16 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  await page.locator('[id="auth電子郵件"]').fill(user.email);
  await page.locator('[id="auth密碼"]').fill('only-for-this-fixture');
  await page.locator('button[onclick="signInUser()"]').click();
- await page.locator('button[onclick="openNewRoundFromHome()"]').click();
+ const homeStart=page.locator('button[onclick="openNewRoundFromHome()"]');
+ await homeStart.waitFor();
+ const submit=page.locator('button[onclick="startRound()"]');
+ assert.equal(await submit.count(),1);
+ assert.equal(await submit.isVisible(),false,'Start Round must not cover the home screen');
+ assert.equal(await submit.evaluate(e=>e.closest('.page')?.id),'setup');
+ assert.equal(await page.locator('#setup .setup-start').evaluate(e=>getComputedStyle(e).position),'static');
+ await homeStart.click();
+ await submit.waitFor();
+ assert.notEqual(await submit.evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
  await page.locator('#course').selectOption('TEST2027');
  await page.locator('#roundStartHole').selectOption(String(first));
  assert.equal(await page.locator('#roundStartHole option').count(),18);
