@@ -1,3 +1,27 @@
+import {createRequire as securityRequire} from 'node:module';
+const Security=securityRequire(import.meta.url)('../scripts/round-security.js');
+// Legacy save fixtures use the real permission predicate; no production bypass.
+function wireSecurity(ctx){
+ const original=ctx.sb;
+ ctx.FortisRoundSecurity=Security;
+ ctx.currentUser??={id:'owner'};
+ ctx.currentProfile??={role:'player'};
+ ctx.pendingLiveSyncs=new Set();
+ ctx.errorMonitor={report(){}};
+ ctx.requireRoundEditor=()=>Security.canEdit(ctx.round,ctx.currentUser.id,ctx.currentProfile.role==='admin');
+ ctx.requireFortisPlayerNames=names=>Array.isArray(names)&&names.length>0&&new Set(names).size===names.length&&names.every(n=>typeof n==='string'&&n.trim());
+ return ctx;
+}
+function wireStart(ctx){
+ wireSecurity(ctx);
+ ctx.round??=null;
+ ctx.sb=async(path,opts)=>{
+  assert.equal(path,'rpc/fortis_round_command');
+  const body=JSON.parse(opts.body);assert.equal(body.action,'start');
+  assert.equal(body.payload.reliableSaveVersion,1);
+  return {creator_id:ctx.currentUser.id};
+ };
+}
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -19,7 +43,7 @@ test('Vegas adds a separate scoreboard while original score UI and default putts
 test('Vegas saves normal scores and putts plus a separate results snapshot; retry does not repeat completed legacy writes',async()=>{
  const writes=[],alerts=[];let fail=true;const r=fixture('vegas');r.putts=Array.from({length:18},()=>[0,1,2,3]);
  const ctx=vm.createContext({FortisGameModes:M,round:r,roundActionPending:false,db:{seasons:[],scores:[]},currentUser:{id:'u'},FortisVegas:V,localRounds:[],sb:async(path,opts)=>{writes.push({path,data:JSON.parse(opts.body)});if(path.startsWith('golf_vegas_rounds')&&fail){fail=false;throw Error('temporary');}return [{id:42}];},calcIndividual:()=>[],saveActiveRound(){},buildRoundAchievements:()=>({}),endActiveScoringSession:async()=>{},loadAll:async()=>{},clearActiveRound(){},renderSummary(){},showPage(){},showRoundAchievements(){},setTimeout(){},alert:m=>alerts.push(m)});
- vm.runInContext(slice('async function saveRound(){','function renderHeadToHead(){'),ctx);
+ wireSecurity(ctx);vm.runInContext(slice('async function saveRound(){','function renderHeadToHead(){'),ctx);
  await ctx.saveRound();assert.equal(ctx.round,r);assert.equal(alerts.length,1);
  await ctx.saveRound();assert.equal(ctx.round,null);
  assert.equal(writes.filter(x=>x.path==='fortis_rounds').length,1);const scores=writes.find(x=>x.path==='hole_scores').data;assert.equal(scores.length,72);assert.deepEqual(scores.slice(0,4).map(x=>x.putts),[0,1,2,3]);
@@ -48,7 +72,7 @@ test('real score buttons and hole confirmation update 8421 and Vegas concurrentl
  const ctx=vm.createContext({FortisGameModes:M,round:r,roundHole:0,scoreAnimationPlaying:false,FortisVegas:V,adminEscapeHtml:String,db:{courses:[],course_combos:[]},document:{getElementById:()=>box},courseLocalizedName:()=>'',individualHtml:()=>'',mountTournamentPanel(){},saveActiveRound(){},syncLiveRound(){},playScoreAnimation:()=>Promise.resolve(),alert:m=>{throw Error(m);}});
  vm.runInContext(slice('function playerPoint(','function eligibleStrokeHoles('),ctx);
  vm.runInContext(slice('function vegasLiveScoreboardHtml(','function vegasScoreboardHtml('),ctx);
- vm.runInContext(slice('function changeScore(','function renderScore(){'),ctx);
+ wireSecurity(ctx);vm.runInContext(slice('function changeScore(','function renderScore(){'),ctx);
  vm.runInContext(slice('function renderScore(){','function individualHtml(){'),ctx);
  const strokes=[[4,5,4,7],[3,4,5,3],[3,3,4,5],[5,6,4,7]],fortis=[[-2,2,2,-2],[3,-3,-3,3],[4,-4,-2,2],[-1,1,3,-3]],vegas=[[-2,2,2,-2],[10,-10,-10,10],[11,-11,-9,9],[-11,11,13,-13]];
  for(let h=0;h<4;h++){
