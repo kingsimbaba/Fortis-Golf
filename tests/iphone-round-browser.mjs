@@ -69,6 +69,14 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  assert.equal(await page.locator('#setup .setup-start').evaluate(e=>getComputedStyle(e).position),'static');
  await homeStart.click();
  await submit.waitFor();
+ const layout=await page.locator('#setup').evaluate(el=>{
+  const ids=['individualMatchupCard','gameChoices','playerInputs','roundNote','themeSelector','setupDrivingRanks'];
+  return ids.map((id,i)=>i===0||Boolean(el.querySelector('#'+ids[i-1]).compareDocumentPosition(el.querySelector('#'+id))&Node.DOCUMENT_POSITION_FOLLOWING));
+ });
+ assert.deepEqual(layout,[true,true,true,true,true,true]);
+ assert.equal(await page.locator('#setupPlayers .setup-player-options input#roundNote').count(),1);
+ assert.equal(await page.locator('#setupPlayers .setup-player-options select#themeSelector').count(),1);
+ assert.equal(await page.locator('#setupOrder [data-driving-distance]').count(),4);
  assert.notEqual(await submit.evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
  await page.locator('#course').selectOption('TEST2027');
  await page.locator('#roundStartHole').selectOption(String(first));
@@ -80,7 +88,7 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  assert.equal(await page.locator('#countPar3Strokes option').count(),4);
  await page.locator('#countPar3Strokes').selectOption('taipei');
  if(selected.length===1||fixed){
-  await page.locator('#setupPairing summary').tap();
+  if(!(await page.locator('#setupPairing').evaluate(e=>e.open)))await page.locator('#setupPairing summary').tap();
   if(fixed){
    await page.locator('#highLowPairingMethod').selectOption('666');
    await page.locator('#highLowPartnerFirst').selectOption('2');
@@ -92,6 +100,7 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
   }
  }
  if(selected.length>1&&!fixed)for(let i=0;i<4;i++)await page.locator('#r'+i).selectOption(String(i+1));
+ else assert.equal(await page.locator('#setupOrder [data-driving-distance]:visible').count(),0);
  await page.locator('#roundNote').evaluate(e=>{for(let p=e.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;});
  await page.locator('#roundNote').fill('2027 '+label);
  await page.locator('button[onclick="startRound()"]').tap();
