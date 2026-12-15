@@ -119,7 +119,7 @@ test('new modes and linked Cross Groups never write publicly readable legacy liv
  const {default:vm}=await import('node:vm'),html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const code=html.slice(html.indexOf('let roundActionPending=false;'),html.indexOf('setInterval(()=>{\n  if(round&&currentSession'));
  for(const r of [{gameMode:'vegas'},{gameMode:'crossGroup'},{gameMode:'individual8421',tournament:{gameKind:'cross'}}]){
-  const calls=[],ctx=vm.createContext({round:{id:'r',...r},currentSession:{},roundHole:0,queueTournamentSync(){calls.push('event');},sb(){throw Error('Public write attempted');}});
+  const calls=[],ctx=vm.createContext({round:{id:'r',...r},currentSession:{},currentUser:{id:'owner'},currentProfile:{role:'player'},FortisRoundSecurity:require('../scripts/round-security.js'),roundSync:{ticket:()=>1,ack(){},fail(){}},errorMonitor:{report(){}},roundHole:0,queueTournamentSync(){calls.push('event');},sb(){throw Error('Public write attempted');}});
   vm.runInContext(code,ctx);await ctx.syncLiveRound();await ctx.writeLiveRound();await ctx.endActiveScoringSession();assert.equal(calls.length,r.tournament?1:0);
  }
 });
