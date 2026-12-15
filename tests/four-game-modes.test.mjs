@@ -111,14 +111,14 @@ test('retry after last game snapshot failure preserves IDs and never repeats pre
  assert.equal(writes.filter(w=>w.path.startsWith('golf_vegas_rounds')).length,1);assert.equal(writes.filter(w=>w.data.game_kind==='highLowTotal').length,1);assert.equal(writes.filter(w=>w.data.game_kind==='highLow').length,2);
 });
 test('actual round setup starts every selected combination, validates no games, and uses driving distance when Vegas is selected with other games',async()=>{
- for(const games of [...combinations,[]]){
-  const choices=modes.map(m=>({value:m,checked:games.includes(m)})),elements={gameMode:{value:'individual8421'},playerCount:{value:'4'},vegasDrawSetup:{},individualMatchupCard:{},useIndividualMatchups:{checked:true},course:{value:'TEST'},comboBox:{classList:{contains:()=>true}},roundNote:{value:'Test'},countPar3Strokes:{checked:true},enableCrossGroup:{checked:false},matchupSetup:{querySelector:()=>true}};
+ for(const first of [0,9,17])for(const games of [...combinations,[]]){
+  const choices=modes.map(m=>({value:m,checked:games.includes(m)})),elements={roundStartHole:{value:String(first)},gameMode:{value:'individual8421'},playerCount:{value:'4'},vegasDrawSetup:{},individualMatchupCard:{},useIndividualMatchups:{checked:true},course:{value:'TEST'},comboBox:{classList:{contains:()=>true}},roundNote:{value:'Test'},countPar3Strokes:{checked:true},enableCrossGroup:{checked:false},matchupSetup:{querySelector:()=>true}};
   [1,2,3,4].forEach((v,i)=>{elements['r'+i]={value:String(v)};elements['vegasDraw'+i]={value:String(5-v)};});
   const errors=[],{ctx}=context(null);Object.assign(ctx,{document:{getElementById:id=>elements[id],querySelectorAll:()=>choices},currentPlayers:()=>['A','B','C','D'],buildCourse:()=>Array.from({length:18},()=>({par:4})),readMatchups:()=>[{active:true,a:'A',b:'B'}],crypto:{randomUUID:()=> 'new-game'},alert:m=>errors.push(m),prompt:()=> '10',saveRecentCourse(){},syncLiveRound(){},renderScore(){},showPage(){}});
   ctx.FortisHighLowUI.setup();assert.equal(elements.vegasDrawSetup.hidden,!(games.length===1&&games[0]==='vegas'));
   wireStart(ctx);vm.runInContext(slice('async function startRound(){','function playerPoint('),ctx);await ctx.startRound();
   if(!games.length){assert.equal(ctx.round,null);assert.equal(errors.length,1);continue;}
-  assert.deepEqual(Array.from(ctx.round.selectedGames),games);assert.equal(ctx.round.gameMode,games[0]);assert.equal(ctx.round.matchups.length,1);assert.equal(ctx.round.startHoleIndex,games.includes('vegas')?0:9);assert.equal(errors.length,0);
+  assert.deepEqual(Array.from(ctx.round.selectedGames),games);assert.equal(ctx.round.gameMode,games[0]);assert.equal(ctx.round.matchups.length,1);assert.equal(ctx.round.startHoleIndex,first);assert.equal(ctx.roundHole,first);assert.equal(M.playingOrder(ctx.round)[0],first);assert.equal(errors.length,0);
   if(games.includes('vegas'))assert.deepEqual(Array.from(ctx.round.vegasDraw),[1,2,3,4]);
  }
 });

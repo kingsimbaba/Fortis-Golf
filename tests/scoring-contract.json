@@ -18,7 +18,7 @@
     {
       "start": "function vegasLiveScoreboardHtml(",
       "end": "function vegasScoreboardHtml(",
-      "sha256": "898cc8e82683bf302cd778bdbdd8129df6827fcc9b5baa85ffaf9e78e8627076"
+      "sha256": "13fa623e9569cdbd94f7b11fd4d9c62d31fe2fc8b27e201358936c11d9dcc437"
     }
   ],
   "vegasModule": "b6912b788cc5e279d0911bbbe49cfce1ed593c9a84d64f7508f29fb169959138"

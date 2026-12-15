@@ -88,7 +88,7 @@ test('own score UI routes before 8421 calculation',()=>{
 });
 test('startRound retains individual battles and keeps team modes distinct',async()=>{
  for(const mode of ['highLow','highLowTotal']){
-  const elements={gameMode:{value:mode},course:{value:'TEST'},comboBox:{classList:{contains:()=>true}},roundNote:{value:'Test'},countPar3Strokes:{value:'scorecardNoBonus'},enableCrossGroup:{checked:true},matchupSetup:{querySelector:()=>true}};
+  const elements={roundStartHole:{value:'9'},gameMode:{value:mode},course:{value:'TEST'},comboBox:{classList:{contains:()=>true}},roundNote:{value:'Test'},countPar3Strokes:{value:'scorecardNoBonus'},enableCrossGroup:{checked:true},matchupSetup:{querySelector:()=>true}};
   [1,2,3,4].forEach((v,i)=>elements['r'+i]={value:String(v)});
   const ctx={document:{getElementById:id=>elements[id],querySelectorAll:()=>[]},FortisGameModes:M,roundActionPending:false,currentPlayers:()=>['A','B','C','D'],buildCourse:()=>Array.from({length:18},()=>({par:4})),readMatchups:()=>[{active:true,a:'A',b:'B',giver:'A',receiver:'B',strokes:2}],crypto:{randomUUID:()=> 'new-game'},FortisHighLow:G,alert:m=>{throw Error(m);},prompt:()=> '10',saveRecentCourse(){},saveActiveRound(){},syncLiveRound(){},renderScore(){},showPage(){}};
   wireStart(ctx);vm.createContext(ctx);const start=html.indexOf('async function startRound(){'),end=html.indexOf('function playerPoint(');vm.runInContext(html.slice(start,end),ctx);await ctx.startRound();
