@@ -1078,6 +1078,13 @@ async function handleLoggedIn(session){
     return;
   }
 
+  // Foreground auth events can refresh the session while a player is entering scores.
+  if(currentSession && currentUser?.id===session.user.id && currentProfile?.id===session.user.id){
+    currentSession=session;
+    currentUser=session.user;
+    return;
+  }
+
   currentSession=session; currentUser=session.user;
   void errorMonitor.flush();
   await loadProfile();
