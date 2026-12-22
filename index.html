@@ -11,7 +11,7 @@
   
 <script src="/scripts/weather.js?v=2026.12.07.01"></script><link rel="stylesheet" href="/styles/weather.css?v=2026.12.07.01">
 <script src="/scripts/personal-round-amounts.js?v=2026.11.01.07"></script><link rel="stylesheet" href="/styles/personal-round-amounts.css?v=2026.11.01.07">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/error-monitor.js?v=2026.12.02.03"></script><script src="/scripts/sync-status.js?v=2026.12.02.02"></script><script src="/scripts/backup-validation.js?v=2026.12.02.02"></script><script src="/scripts/reliable-save.js?v=2026.12.10.03"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.10.03"></script><script src="/scripts/high-low.js?v=2026.12.10.03"></script><script src="/scripts/high-low-ui.js?v=2026.12.15.05"></script><script src="/scripts/spectator-scores.js?v=2026.12.15.01"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/error-monitor.js?v=2026.12.02.03"></script><script src="/scripts/sync-status.js?v=2026.12.02.02"></script><script src="/scripts/backup-validation.js?v=2026.12.02.02"></script><script src="/scripts/reliable-save.js?v=2026.12.10.03"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.10.03"></script><script src="/scripts/high-low.js?v=2026.12.10.03"></script><script src="/scripts/high-low-ui.js?v=2026.12.22.01"></script><script src="/scripts/spectator-scores.js?v=2026.12.15.01"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.10.26.05"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -52,6 +52,23 @@ button{background:linear-gradient(135deg,#2f855a,#38a169);border:0;font-weight:9
 #scoreContent .live-hole-pairing{margin:0 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
 #scoreContent .live-hole-pairing h4,#scoreContent .live-hole-pairing p{margin:3px 0}
 #scoreContent .score-hole-picker{margin-top:8px}
+.score-disclosure>summary,.score-matchup>summary{cursor:pointer;min-height:44px;align-content:center;font-weight:800}
+.score-matchup>summary .score{float:right}
+.score-round-actions{display:flex;flex-wrap:wrap;gap:8px}
+.score-round-actions .btn2{width:auto;min-height:44px}
+#setup .setup-start-with-hole{display:flex;align-items:end;gap:10px}
+#setup .setup-start-with-hole>button{flex:1}
+@media(max-width:480px){
+ #scoreContent .score-entry{grid-template-columns:minmax(0,1fr) auto!important}
+ #scoreContent .score-stepper{grid-template-columns:44px 40px 44px!important;gap:4px!important}
+ #scoreContent .score-stepper button{padding:6px!important;min-height:44px}
+ #scoreContent .putt-stepper button{min-height:44px}
+ #scoreContent .score-entry h2{overflow-wrap:anywhere}
+ #scoreContent .multi-score-player{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;margin:8px 0}
+ #scoreContent .multi-score-player label{grid-row:span 2;overflow-wrap:anywhere}
+ #scoreContent .multi-score-player input{width:54px;text-align:center;padding-inline:4px}
+ #scoreContent .multi-score-player button{min-width:44px;min-height:44px;margin:0}
+}
 #scoreContent .score-hole-picker button{min-width:0;padding:9px 3px}
 .leader-row{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;background:#0e1728;border:1px solid var(--line);padding:12px;border-radius:15px;margin:8px 0}
 .score{font-size:24px;font-weight:900;color:#68d391}
@@ -611,7 +628,7 @@ th{color:var(--muted)}
   <div class="card setup-card">
     <div class="setup-course-row">
       <div><label for="course">球場</label><select id="course"></select></div>
-      <div><label for="roundStartHole">起始洞</label><select id="roundStartHole"><option value="0">第 1 洞</option><option value="1">第 2 洞</option><option value="2">第 3 洞</option><option value="3">第 4 洞</option><option value="4">第 5 洞</option><option value="5">第 6 洞</option><option value="6">第 7 洞</option><option value="7">第 8 洞</option><option value="8">第 9 洞</option><option value="9">第 10 洞</option><option value="10">第 11 洞</option><option value="11">第 12 洞</option><option value="12">第 13 洞</option><option value="13">第 14 洞</option><option value="14">第 15 洞</option><option value="15">第 16 洞</option><option value="16">第 17 洞</option><option value="17">第 18 洞</option></select></div>
+      
     </div>
     <div id="comboBox" class="hidden"><label id="comboLabel">組合</label><select id="combo"></select></div>
     <details><summary>搜尋與篩選球場</summary><label>國家</label>
@@ -657,7 +674,7 @@ th{color:var(--muted)}
     <details id="setupPairing" open><summary>開球順序 <span id="setupPairingSummary"></span></summary><div id="vegasDrawSetup" hidden><div id="vegasPairingChoice"><label for="vegasPairingMethod">Vegas 第一洞配對方式</label><select id="vegasPairingMethod" onchange="FortisHighLowUI.pairingSetup()"><option value="distance" selected>開球距離</option><option value="draw">抽籤（手動配對）</option></select></div><div id="vegasManualPairing" hidden><p>抽籤後選擇第一隊的兩位球員，另外兩位自動成為第二隊。</p><label for="vegasTeamA0">第一隊 · 球員 1</label><select id="vegasTeamA0" onchange="FortisHighLowUI.pairingSetup()"><option value="">請選擇球員</option></select><label for="vegasTeamA1">第一隊 · 球員 2</label><select id="vegasTeamA1" onchange="FortisHighLowUI.pairingSetup()"><option value="">請選擇球員</option></select><p id="vegasTeamB" aria-live="polite">第二隊：選好第一隊後顯示</p><p class="small">抽籤僅適用 Vegas 單獨玩法，不需再填開球距離。</p></div><p id="vegasDistanceNote">依下方開球距離順序 1+4 對 2+3，不需抽籤。</p></div><div id="highLowPairingSetup" hidden><label for="highLowPairingMethod">High-Low / High-Low-Total 配對方式</label><select id="highLowPairingMethod" onchange="FortisHighLowUI.pairingSetup()"><option value="distance">距離＋桿數配對（預設）</option><option value="666">6-6-6（每六洞換搭檔）</option></select><div id="highLowFixedPartners" hidden><label id="highLowPartnerFirstLabel" for="highLowPartnerFirst">前六洞：第一位球員的搭檔</label><select id="highLowPartnerFirst" onchange="FortisHighLowUI.pairingSetup()"><option value="1">球員 B</option><option value="2">球員 C</option><option value="3">球員 D</option></select><label id="highLowPartnerSecondLabel" for="highLowPartnerSecond">中六洞：第一位球員的搭檔</label><select id="highLowPartnerSecond" onchange="FortisHighLowUI.pairingSetup()"><option value="2">球員 C</option><option value="3">球員 D</option></select><p class="small">後六洞搭檔自動安排。</p></div><div id="highLowPairingPreview" class="small" aria-live="polite"></div></div><div id="setupDrivingRanks"></div></details>
   </div>
   <div id="dbStatus" class="small">連線中…</div>
-  <div class="setup-start"><button type="button" onclick="startRoundFromSetup()">開始回合</button></div>
+  <div class="setup-start setup-start-with-hole"><div><label for="roundStartHole">起始洞</label><select id="roundStartHole"><option value="0">第 1 洞</option><option value="1">第 2 洞</option><option value="2">第 3 洞</option><option value="3">第 4 洞</option><option value="4">第 5 洞</option><option value="5">第 6 洞</option><option value="6">第 7 洞</option><option value="7">第 8 洞</option><option value="8">第 9 洞</option><option value="9">第 10 洞</option><option value="10">第 11 洞</option><option value="11">第 12 洞</option><option value="12">第 13 洞</option><option value="13">第 14 洞</option><option value="14">第 15 洞</option><option value="15">第 16 洞</option><option value="16">第 17 洞</option><option value="17">第 18 洞</option></select></div><button type="button" onclick="startRoundFromSetup()">開始回合</button></div>
 </section>
 <section id="scorePage" class="page hidden"><div id="scoreContent"></div></section><section id="liveViewer" class="page hidden">
   <div id="liveViewerContent"></div>
@@ -2315,16 +2332,7 @@ function clearActiveRound(){
 function validFortisPlayerName(value){const name=String(value??'').normalize('NFKC').trim();return !!name&&!/^(?:球員|玩家|player|guest)\s*\d+$/i.test(name);}
 function requireFortisPlayerNames(names){if(!Array.isArray(names)||!names.length||names.some(n=>!validFortisPlayerName(n))){alert('請輸入每位球員的真實姓名或暱稱，不可使用預設球員名稱。');return false;}if(new Set(names.map(n=>n.normalize('NFKC').trim().toLowerCase())).size!==names.length){alert('同一回合的球員姓名不可重複。');return false;}return true;}
 function startRoundFromSetup(){
-  if(roundActionPending || !requireFortisPlayerNames(currentPlayers()))return;
-  const picker=document.getElementById('roundStartHole');
-  const answer=prompt('從第幾洞開始？（1–18）',String(Number(picker.value)+1));
-  if(answer===null)return;
-  const hole=answer.normalize('NFKC').trim();
-  if(!/^(?:[1-9]|1[0-8])$/.test(hole)){
-    alert('請輸入 1 到 18 的整數。');
-    return;
-  }
-  picker.value=String(Number(hole)-1);
+  if(roundActionPending)return;
   return startRound();
 }
 async function startRound(){
@@ -2883,33 +2891,32 @@ let html=`<div class="card score-hole-header">
     <div>
       <h2 style="font-size:24px;margin-bottom:4px">第 ${roundHole+1} 洞</h2>
       <div class="small">${courseTitle}${comboTitle ? ' ' + comboTitle : ''}</div>
-      <div class="small">${h.display} · 標準桿 ${h.par} · 難度 ${h.hcp}</div>
+      <div class="small">${h.display} · Par ${h.par} · HCP ${h.hcp??"—"}</div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
     <button class="btn2" style="width:auto;min-width:88px;padding:10px 12px;font-size:13px" onclick="copyLiveLink()">分享</button>
-    <button class="btn2" style="width:auto;min-width:88px;padding:10px 12px;font-size:13px" onclick="saveRound()">${round.saveEnvelope?'重試儲存':'儲存'}</button>
-    <button class="btn2" style="width:auto;padding:10px 12px;font-size:13px" onclick="cancelLiveRound()">取消回合（不儲存）</button>
 </div>
   </div>
   ${holeNav}
 </div>`;
 
   html+=`<section id="sharedGrossBoard">${FortisGameModes.gross(round,adminEscapeHtml)}</section>
-  <div class="card"><h2>${round.players.length===1?'目前總推桿':'8421 即時排行榜'}</h2>`;
+  `;
+  let pointsHtml=`<details class="card score-disclosure"><summary>${round.players.length===1?'目前總推桿':'8421 即時排行榜'}</summary>`;
 
 round.players.map((_,i)=>i)
   .sort((a,b)=>c.totals[b]-c.totals[a])
   .forEach((i,k)=>{
-    html+=`
+    pointsHtml+=`
       <div class="leader-row" style="padding:8px 10px;margin:5px 0">
         <div>${round.players.length===1?'':(k+1)+'. '}<b>${round.players[i]}</b></div>
         <div class="score" style="font-size:22px">${round.players.length===1?round.scores.reduce((sum,row,h)=>sum+(row[i]===''?0:Number(round.putts?.[h]?.[i]??2)),0):c.totals[i]}</div>
       </div>`;
   });
 
-html+='</div>';
+pointsHtml+='</details>';
 
-  if(round.gameMode==='vegas')html+=vegasLiveScoreboardHtml(round,roundHole,'scores');
+  if(round.gameMode==='vegas')pointsHtml+=`<details class="card score-disclosure"><summary>Vegas 即時戰況</summary>${vegasLiveScoreboardHtml(round,roundHole,'scores')}</details>`;
 
 let row = c.rows[roundHole];
 
@@ -2992,7 +2999,9 @@ html+=`
     <button class="btn2" onclick="selectPlayingHole(Math.min(17,roundHole+1))">下一洞 →</button>
   </div>`;
 
-  if(round.players.length>1)html+=individualHtml();
+  html+=pointsHtml;
+  if(round.players.length>1)html+=`<details class="card score-disclosure"><summary>個人對戰</summary>${individualHtml()}</details>`;
+  html+=`<div class="card score-round-actions"><button class="btn2" style="width:auto;min-width:88px;padding:10px 12px;font-size:13px" onclick="saveRound()">${round.saveEnvelope?'重試儲存':'儲存回合'}</button><button class="btn2" style="width:auto;padding:10px 12px;font-size:13px" onclick="cancelLiveRound()">取消回合（不儲存）</button></div>`;
   document.getElementById('scoreContent').innerHTML=html;
   mountTournamentPanel();
 }
@@ -3030,19 +3039,19 @@ let finalText =
   "平手";
 
 html+=`
-  <div class="team">
-    <div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
-      <b>${r.a} vs ${r.b}</b>
-      <span class="score" style="font-size:22px">${finalText}</span>
-    </div>
+  <details class="team score-matchup">
+    <summary>
+      <b>${adminEscapeHtml(r.a)} vs ${adminEscapeHtml(r.b)}</b>
+      <span class="score" style="font-size:22px">${adminEscapeHtml(finalText)}</span>
+    </summary>
 
     <div class="grid4" style="margin-top:8px">
-      <div><span class="small">讓桿</span><br><b>${handicapText}</b></div>
-      <div><span class="small">對戰</span><br><b>${matchText}</b></div>
-      ${isLarryMode ? '' : `<div><span class="small">獎勵</span><br><b>${bonusText}</b></div>`}
-      <div><span class="small">最終</span><br><b>${finalText}</b></div>
+      <div><span class="small">讓桿</span><br><b>${adminEscapeHtml(handicapText)}</b></div>
+      <div><span class="small">對戰</span><br><b>${adminEscapeHtml(matchText)}</b></div>
+      ${isLarryMode ? '' : `<div><span class="small">獎勵</span><br><b>${adminEscapeHtml(bonusText)}</b></div>`}
+      <div><span class="small">最終</span><br><b>${adminEscapeHtml(finalText)}</b></div>
     </div>
-  </div>
+  </details>
 `;
     }
   });
