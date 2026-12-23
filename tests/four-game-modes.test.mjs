@@ -122,3 +122,73 @@ test('actual round setup starts every selected combination, validates no games, 
   if(games.includes('vegas'))assert.deepEqual(Array.from(ctx.round.vegasDraw),[1,2,3,4]);
  }
 });
+
+// Exercise the real score-page click listener, save handlers, and Peoria
+// post-save callback together. No live database or real rounds are touched.
+function peoriaHarness(r, failMode, role='admin'){
+ const {ctx,writes}=saveHarness(r,failMode),dialogs=[],listeners={},alerts=[];
+ let dialog=null;
+ const original=ctx.sb;
+ Object.assign(ctx,{
+  currentProfile:{role},alert:message=>alerts.push(message),
+  FortisPeoria:require('../scripts/peoria.js'),
+  sb:async(path,opts)=>path==='rpc/peoria_command'?[]:original(path,opts),
+  localStorage:{setItem(){},getItem(){return null;}},
+  document:{
+   getElementById:id=>id==='peoriaDialog'?dialog:null,
+   querySelectorAll:()=>[],
+   addEventListener:(type,fn)=>{listeners[type]=fn;},
+   createElement:()=>({innerHTML:'',showModal(){dialogs.push(this.innerHTML);},remove(){dialog=null;}}),
+   body:{appendChild(d){dialog=d;}}
+  }
+ });
+ vm.runInContext(readFileSync(new URL('../scripts/peoria-ui.js',import.meta.url),'utf8'),ctx);
+ const clickSave=action=>{
+  let intercepted=false;
+  const button={getAttribute:()=>action,closest:s=>s==='#scoreContent'?{}:null};
+  listeners.click({target:{closest:s=>s==='button'?button:null},preventDefault(){intercepted=true;},stopImmediatePropagation(){}});
+  return intercepted;
+ };
+ const select=async action=>{
+  listeners.click({target:{closest:s=>s==='[data-peoria-action]'?{dataset:{peoriaAction:action,value:''}}:null},preventDefault(){}});
+  await new Promise(resolve=>setImmediate(resolve));
+ };
+ return {ctx,writes,dialogs,alerts,clickSave,select};
+}
+test('every game combination offers both Peoria save choices; ranking imports one confirmed round',async()=>{
+ for(const games of combinations){
+  const action=games.length>1||games[0]!=='individual8421'?'FortisHighLowUI.save()':'saveRound()';
+  for(const choice of ['normal-save','ranking-save']){
+   const r=multiFixture(games),h=peoriaHarness(r);
+   assert.equal(h.clickSave(action),true,games.join(','));
+   assert.match(h.dialogs[0],/儲存並建立新新貝利亞賽事/);
+   await h.select(choice);
+   assert.equal(h.ctx.round,null,games.join(','));
+   assert.equal(h.writes.filter(w=>w.path==='fortis_rounds').length,1);
+   assert.equal(h.writes.filter(w=>w.path==='hole_scores').length,1);
+   assert.equal(h.writes.filter(w=>w.path==='matchup_history').length,1);
+   assert.equal(h.dialogs.length,choice==='ranking-save'?2:1);
+   if(choice==='ranking-save')assert.match(h.dialogs[1],/建立新新貝利亞賽事/);
+   assert.deepEqual(h.alerts,[]);
+  }
+ }
+});
+test('Peoria ranking rejects incomplete rounds and does not open after a failed save; retry saves once',async()=>{
+ const r=multiFixture(modes),h=peoriaHarness(r,'highLow');
+ r.scores[0][0]='';
+ assert.equal(h.clickSave('FortisHighLowUI.save()'),true);
+ await h.select('ranking-save');
+ assert.equal(h.writes.length,0);assert.equal(h.dialogs.length,1);assert.match(h.alerts.at(-1),/18 洞/);
+ r.scores[0][0]=3;
+ h.clickSave('FortisHighLowUI.save()');await h.select('ranking-save');
+ assert.equal(h.ctx.round,r);assert.equal(h.dialogs.length,2);
+ h.clickSave('FortisHighLowUI.save()');await h.select('ranking-save');
+ assert.equal(h.ctx.round,null);assert.match(h.dialogs.at(-1),/建立新新貝利亞賽事/);
+ assert.equal(h.writes.filter(w=>w.path==='fortis_rounds').length,1);
+});
+test('Peoria choice is admin-only and leaves solo and legacy cross-group saves alone',()=>{
+ const r=multiFixture(modes);
+ assert.equal(peoriaHarness(r,undefined,'player').clickSave('FortisHighLowUI.save()'),false);
+ assert.equal(peoriaHarness({...r,players:['Paul']}).clickSave('saveRound()'),false);
+ assert.equal(peoriaHarness({...r,gameMode:'crossGroup'}).clickSave('saveRound()'),false);
+});

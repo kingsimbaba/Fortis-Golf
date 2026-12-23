@@ -1,7 +1,7 @@
 /* Admin-managed post-round event workflow. Scoring UI and calculators are not modified. */
 (function(root){
 'use strict';
-const S={event:null,day:null,source:null,pendingSave:false,busy:false,dirty:false,player:0,viewDay:0,public:false,token:null,timer:null};
+const S={event:null,day:null,source:null,pendingSave:false,saveAction:null,busy:false,dirty:false,player:0,viewDay:0,public:false,token:null,timer:null};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const admin=()=>typeof currentProfile!=='undefined'&&currentProfile?.role==='admin';
 const el=id=>document.getElementById(id);
@@ -26,13 +26,14 @@ function afterSave(round,id){
  try{rememberSource(FortisPeoria.sourceRound(round,id));}catch(e){if(S.pendingSave){S.pendingSave=false;alert(message(e));}return false;}
  if(!S.pendingSave)return false;S.pendingSave=false;void openSetup().catch(e=>alert(message(e)));return true;
 }
-function saveChoice(){
+function saveChoice(saveAction){
+ S.saveAction=saveAction;
  modal(`<h2>儲存回合</h2><p>本組成績會照常儲存到個人統計。</p><div class="peoria-actions">${button('normal-save','儲存回合')}${button('ranking-save','儲存並建立新新貝利亞賽事','',false)}</div>${button('close','返回計分')}`);
 }
 async function saveForRanking(){
  if(!admin())throw Error('僅管理員可建立賽事。');
  FortisPeoria.sourceRound(round,String(round.id)); // Reject incomplete cards before the ordinary save can substitute par.
- closeModal();S.pendingSave=true;try{await saveRound();}finally{S.pendingSave=false;}
+ closeModal();S.pendingSave=true;try{await S.saveAction();}finally{S.pendingSave=false;}
 }
 async function openSetup(){
  if(!admin())throw Error('僅管理員可建立賽事。');restoreSource();if(!S.source){selectInitialSource();return;}
@@ -125,7 +126,7 @@ function existingDay(){modal(`<h2>選擇賽事日期</h2><p>${esc(S.event.name)}
 async function dispatch(action,value,target){
  switch(action){
  case 'close':closeModal();return;
- case 'normal-save':closeModal();await saveRound();return;
+ case 'normal-save':closeModal();await S.saveAction();return;
  case 'ranking-save':await saveForRanking();return;
  case 'setup':await openSetup();return;
  case 'change-source':selectInitialSource();return;
@@ -156,8 +157,10 @@ async function dispatch(action,value,target){
 }
 document.addEventListener('click',event=>{
  const target=event.target.closest('[data-peoria-action]');if(target){event.preventDefault();void run(()=>dispatch(target.dataset.peoriaAction,target.dataset.value,target));return;}
- const save=event.target.closest('button');if(save&&save.getAttribute('onclick')==='saveRound()'&&save.closest('#scoreContent')&&admin()){
-  event.preventDefault();event.stopImmediatePropagation();if(!S.busy&&!roundActionPending)saveChoice();
+ const save=event.target.closest('button'),action=save?.getAttribute('onclick');
+ // Both score layouts must use the same Peoria choice, while preserving their original save validation.
+ if(save&&['saveRound()','FortisHighLowUI.save()'].includes(action)&&save.closest('#scoreContent')&&admin()&&round?.players?.length>1&&round.gameMode!=='crossGroup'){
+  event.preventDefault();event.stopImmediatePropagation();if(!S.busy&&!roundActionPending)saveChoice(action==='FortisHighLowUI.save()'?()=>FortisHighLowUI.save():()=>saveRound());
  }
 },true);
 document.addEventListener('submit',event=>{const form=event.target.dataset.peoriaForm;if(!form)return;event.preventDefault();void run(()=>form==='setup'?rosterSetup():createEvent());});
@@ -167,5 +170,5 @@ document.addEventListener('input',event=>{
  if(event.target.dataset.peoriaHole!==undefined&&S.day){const h=Number(event.target.dataset.peoriaHole),value=event.target.value,score=value===''?null:Number(value),card=S.day.scorecards.find(c=>c.player_id===S.event.roster[S.player].id);card.scores[h]=score;stash();if(score!==null&&(!Number.isInteger(score)||score<1||score>999)){event.target.setCustomValidity('請輸入 1–999 的整數');status('桿數須為 1–999 的整數');return;}event.target.setCustomValidity('');el('peoriaPlayerTotal').textContent='已輸入總桿：'+card.scores.reduce((n,s)=>n+(Number.isInteger(s)?s:0),0);}
 });
 document.addEventListener('change',event=>{if(event.target.id==='peoriaAbsent'){const card=S.day.scorecards.find(c=>c.player_id===S.event.roster[S.player].id);if(event.target.checked&&card.scores.some(s=>s!==null)&&!confirm('標記未參賽會清除此球員本日桿數，確定嗎？')){event.target.checked=false;return;}card.absent=event.target.checked;if(card.absent)card.scores=Array(18).fill(null);stash();renderEditor();return;}if(event.target.id==='peoriaPlayer'){S.player=Number(event.target.value);renderEditor();}});
-root.FortisPeoriaUI={afterSave,openList,openPublic,openSetup,clearMemory(){clearTimer();closeModal();S.source=null;S.event=null;S.day=null;S.dirty=false;}};
+root.FortisPeoriaUI={afterSave,openList,openPublic,openSetup,clearMemory(){clearTimer();closeModal();S.source=null;S.event=null;S.day=null;S.dirty=false;S.saveAction=null;S.pendingSave=false;}};
 })(window);
