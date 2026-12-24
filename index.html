@@ -3130,7 +3130,7 @@ function buildRoundAchievements(savedRound, priorScores){
 function showRoundAchievements(data){
   document.getElementById('roundAchievementOverlay')?.remove();
   const overlay=document.createElement('div');overlay.id='roundAchievementOverlay';overlay.className='achievement-overlay';
-  overlay.innerHTML=`<div class="achievement-panel"><h2>🏆 回合獎項</h2>${data.savedConfirmed?'<p class="ok">回合已完整儲存</p>':''}<div class="small" style="text-align:center">${adminEscapeHtml(data.title)} · ${adminEscapeHtml(data.course)}</div><div class="achievement-list">${data.awards.map(a=>`<div class="achievement-item ${a.best?'personal-best':''}"><div class="achievement-icon">${a.icon}</div><div><b>${adminEscapeHtml(a.label)}</b><div class="small">${adminEscapeHtml(a.player)}</div></div><div class="achievement-value">${adminEscapeHtml(a.value)}</div></div>`).join('')}</div>${data.gameRound?FortisGameModes.gross(data.gameRound,adminEscapeHtml)+FortisHighLowUI.allBoards(data.gameRound,17)+individualBattleHtml(data.gameRound):''}${renderUnluckyTrend(data.unluckyTrend)}<div class="achievement-actions">${data.roundId?`<button class="btn2" onclick="openPersonalRoundAmounts('${data.roundId}')">個人收支</button>`:''}<button class="btn2" onclick="shareRoundAchievements()">📤 分享</button><button onclick="document.getElementById('roundAchievementOverlay').remove()">完成</button></div></div>`;
+  overlay.innerHTML=`<div class="achievement-panel"><h2>🏆 回合獎項</h2>${data.savedConfirmed?'<p class="ok">回合已完整儲存</p>':''}<div class="small" style="text-align:center">${adminEscapeHtml(data.title)} · ${adminEscapeHtml(data.course)}</div><div class="achievement-list">${data.awards.map(a=>`<div class="achievement-item ${a.best?'personal-best':''}"><div class="achievement-icon">${a.icon}</div><div><b>${adminEscapeHtml(a.label)}</b><div class="small">${adminEscapeHtml(a.player)}</div></div><div class="achievement-value">${adminEscapeHtml(a.value)}</div></div>`).join('')}</div>${data.gameRound?FortisGameModes.gross(data.gameRound,adminEscapeHtml)+FortisHighLowUI.allBoards(data.gameRound,17)+individualBattleHtml(data.gameRound):''}${renderUnluckyTrend(data.unluckyTrend)}<div class="achievement-actions">${data.fromHistory?`<button class="btn2" onclick="historicalGenerateScorecardPdf('${data.roundId}','download')">📄 PDF</button>`:''}${data.roundId?`<button class="btn2" onclick="openPersonalRoundAmounts('${data.roundId}')">個人收支</button>`:''}<button class="btn2" onclick="shareRoundAchievements()">📤 分享</button><button onclick="document.getElementById('roundAchievementOverlay').remove()">完成</button></div></div>`;
   overlay._achievementData=data;document.body.appendChild(overlay);
 }
 async function shareRoundAchievements(){
@@ -4259,7 +4259,7 @@ function openPersonalRoundAmounts(roundId){
 function renderRoundHistory(){
   if(!roundLibraryYearsLoaded){roundLibraryYearsLoaded=true; if(roundLibraryFiltered()){roundLibrarySearching=true;queueMicrotask(()=>setRoundLibraryQuery(roundLibraryQuery));}}
   let html=`<div class="card">
-    <div class="summary-card-title"><h2>回合紀錄</h2><span class="premium-badge">PDF · 分享 · 回播</span></div>
+    <div class="summary-card-title"><h2>回合紀錄</h2><span class="premium-badge">PDF · 獎項 · 回播</span></div>
     <label for="roundLibraryYear">年份</label><select id="roundLibraryYear" onchange="setRoundLibraryYear(this.value)">${roundLibraryYearOptions()}</select>
     <div class="round-library-toolbar">
       <input id="roundLibrarySearch" placeholder="搜尋日期、標題、球場或球員…" value="${adminEscapeHtml(roundLibraryQuery)}" oninput="setRoundLibraryQuery(this.value)">
@@ -4288,6 +4288,7 @@ function renderRoundLibraryResults(){
       <div class="round-library-date">${adminEscapeHtml(date)}</div>
       <div class="round-library-actions">
         <button onclick="historicalGenerateScorecardPdf('${r.id}','download')">📄 PDF</button>
+        <button class="btn2" onclick="openHistoricalRoundAchievements('${r.id}',this)">🏆 回合獎項</button>
         <button class="btn2" onclick="historicalGenerateScorecardPdf('${r.id}','share')">📤 分享</button>
         <button class="btn2" onclick="replayRound('${r.id}')">▶ 回播</button>
         <button class="btn2" onclick="openPersonalRoundAmounts('${r.id}')">個人收支</button>
@@ -4668,7 +4669,28 @@ async function historicalRoundData(roundId){
   const comboRec=db.course_combos.find(c=>c.parent_course_code===rec.course_name&&c.combo_code===rec.course_combo);
   const english=courseRec?.display_name||comboRec?.parent_course_name||rec.course_name||'';
   const chinese=courseRec?.display_name_zh||'';
-  return {rec,players,course,scores,fortis,gameTitle:FortisGameModes.title(reconstructed),english,chinese,combo:rec.course_combo||'',date:(rec.played_at||'').slice(0,10),title:(rec.round_name||'').trim()||[rec.course_name,rec.course_combo].filter(Boolean).join(' ')};
+  return {rec,players,course,scores,reconstructed,fortis,gameTitle:FortisGameModes.title(reconstructed),english,chinese,combo:rec.course_combo||'',date:(rec.played_at||'').slice(0,10),title:(rec.round_name||'').trim()||[rec.course_name,rec.course_combo].filter(Boolean).join(' ')};
+}
+async function openHistoricalRoundAchievements(roundId,button){
+  if(button)button.disabled=true;
+  try{
+    const {rec,reconstructed,title}=await historicalRoundData(roundId);
+    const playedRound={
+      ...reconstructed,note:title,courseName:rec.course_name,combo:rec.course_combo,
+      matchups:rec.matchups||[]
+    };
+    const priorScores=db.scores.filter(score=>
+      Number(score.round_id)<Number(rec.id)&&playedRound.players.includes(score.player_name)
+    );
+    showRoundAchievements({
+      ...buildRoundAchievements(playedRound,priorScores),
+      roundId:Number(rec.id),fromHistory:true
+    });
+  }catch(error){
+    alert('無法開啟回合獎項：'+error.message);
+  }finally{
+    if(button)button.disabled=false;
+  }
 }
 function historicalSafeFileName(value){return String(value||'scorecard').replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,'-').slice(0,90);}
 function historicalDrawHeaderCanvas(data){
