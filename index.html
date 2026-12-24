@@ -5293,42 +5293,33 @@ async function adminResetStats(){
   }
 }
 
+let seasonRolloverPending=false;
 async function adminStartNewSeason(){
-  if(!confirm('Close current season and start a new one?')) return;
+  if(seasonRolloverPending)return;
+  if(currentProfile?.role!=='admin')return alert('只有管理員可以開始新賽季。');
+  const activeSeason=db.seasons.find(s=>s.active===true);
+  if(!activeSeason)return alert('找不到目前賽季，請先重新同步。');
+  if(!confirm(`結束「${activeSeason.season_name}」並開始新賽季？歷史回合與逐洞成績會保留。`))return;
 
+  seasonRolloverPending=true;
   try{
-    await loadAll();
-
-    let activeSeason=db.seasons.find(s=>s.active===true || s.active==='true' || s.active==='TRUE');
-
-if(!activeSeason && db.seasons.length){
-  activeSeason=db.seasons[db.seasons.length-1];
-}
-
-    await sb(`seasons?id=eq.${activeSeason.id}`,{
-      method:'PATCH',
-      body:JSON.stringify({
-        active:false,
-        ended_at:new Date().toISOString()
-      })
-    });
-
-    const nextSeasonNumber=db.seasons.length+1;
-
-    await sb('seasons',{
+    const seasonName=await sb('rpc/fortis_start_new_season',{
       method:'POST',
-      body:JSON.stringify({
-        season_name:`Season ${nextSeasonNumber}`,
-        active:true,
-        started_at:new Date().toISOString()
-      })
+      body:JSON.stringify({p_expected_season_id:activeSeason.id})
     });
-
-    await loadAll();
-    renderAdmin();
-    alert(`Season ${nextSeasonNumber} started`);
-  }catch(e){
-    alert('Start season failed: '+e.message);
+    try{
+      await loadAll();
+      renderAdmin();
+    }catch(error){
+      console.error(error);
+      alert(`已開始「${seasonName}」。請重新整理以更新賽季顯示。`);
+      return;
+    }
+    alert(`已開始「${seasonName}」。`);
+  }catch(error){
+    alert('開始新賽季未確認：'+error.message+'。請先重新同步，確認目前賽季。');
+  }finally{
+    seasonRolloverPending=false;
   }
 }
 function openNewRoundFromHome(){
