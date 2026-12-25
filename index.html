@@ -11,7 +11,7 @@
   
 <script src="/scripts/weather.js?v=2026.12.07.01"></script><link rel="stylesheet" href="/styles/weather.css?v=2026.12.07.01">
 <script src="/scripts/personal-round-amounts.js?v=2026.11.01.07"></script><link rel="stylesheet" href="/styles/personal-round-amounts.css?v=2026.11.01.07">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/error-monitor.js?v=2026.12.02.03"></script><script src="/scripts/sync-status.js?v=2026.12.02.02"></script><script src="/scripts/backup-validation.js?v=2026.12.02.02"></script><script src="/scripts/reliable-save.js?v=2026.12.10.03"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.10.03"></script><script src="/scripts/high-low.js?v=2026.12.10.03"></script><script src="/scripts/high-low-ui.js?v=2026.12.22.01"></script><script src="/scripts/spectator-scores.js?v=2026.12.15.01"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.12.23.01"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地獄倒霉鬼</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/scripts/tournament.js?v=2026.10.24.02"></script><script src="/scripts/error-monitor.js?v=2026.12.02.03"></script><script src="/scripts/sync-status.js?v=2026.12.02.02"></script><script src="/scripts/backup-validation.js?v=2026.12.02.02"></script><script src="/scripts/reliable-save.js?v=2026.12.25.01"></script><script src="/scripts/round-security.js?v=2026.12.02.01"></script><script src="/scripts/incremental-sync.js?v=2026.12.01.01"></script><script src="/scripts/game-modes.js?v=2026.12.10.03"></script><script src="/scripts/high-low.js?v=2026.12.10.03"></script><script src="/scripts/high-low-ui.js?v=2026.12.22.01"></script><script src="/scripts/spectator-scores.js?v=2026.12.15.01"></script><script src="/scripts/vegas.js?v=2026.12.01.01"></script><script src="/scripts/cross-group.js?v=2026.10.24.02"></script><script src="/scripts/peoria.js?v=2026.10.26.05"></script><script src="/scripts/peoria-ui.js?v=2026.12.23.01"></script><link rel="stylesheet" href="/styles/peoria.css?v=2026.10.26.05">
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -3080,6 +3080,10 @@ function renderUnluckyTrend(data){
   if(!data)return '';
   const title='本日地獄倒楣鬼戰況走勢';
   if(data.tied)return `<section class="unlucky-trend"><h3>${title}</h3><p class="small">本場平手，沒有倒楣鬼。</p></section>`;
+  if(!Array.isArray(data.series)||!data.series.length)return '';
+  // Historical award JSON is untrusted: normalize all SVG numbers before interpolation.
+  data={...data,series:data.series.slice(0,4).filter(s=>Array.isArray(s.points)&&s.points.length>=2).map(s=>({name:String(s.name??''),final:Number(s.final)||0,points:s.points.slice(0,19).map(p=>({step:Number(p.step)||0,hole:Number(p.hole)||0,value:Number(p.value)||0}))}))};
+  if(!data.series.length)return '';
   const colors=['#ff8c69','#c084fc','#38bdf8','#facc15'];
   const values=data.series.flatMap(s=>s.points.map(p=>p.value));
   const low=Math.min(0,...values),high=Math.max(0,...values),span=Math.max(1,high-low);
@@ -3130,7 +3134,7 @@ function buildRoundAchievements(savedRound, priorScores){
 function showRoundAchievements(data){
   document.getElementById('roundAchievementOverlay')?.remove();
   const overlay=document.createElement('div');overlay.id='roundAchievementOverlay';overlay.className='achievement-overlay';
-  overlay.innerHTML=`<div class="achievement-panel"><h2>🏆 回合獎項</h2>${data.savedConfirmed?'<p class="ok">回合已完整儲存</p>':''}<div class="small" style="text-align:center">${adminEscapeHtml(data.title)} · ${adminEscapeHtml(data.course)}</div><div class="achievement-list">${data.awards.map(a=>`<div class="achievement-item ${a.best?'personal-best':''}"><div class="achievement-icon">${a.icon}</div><div><b>${adminEscapeHtml(a.label)}</b><div class="small">${adminEscapeHtml(a.player)}</div></div><div class="achievement-value">${adminEscapeHtml(a.value)}</div></div>`).join('')}</div>${data.gameRound?FortisGameModes.gross(data.gameRound,adminEscapeHtml)+FortisHighLowUI.allBoards(data.gameRound,17)+individualBattleHtml(data.gameRound):''}${renderUnluckyTrend(data.unluckyTrend)}<div class="achievement-actions">${data.fromHistory?`<button class="btn2" onclick="historicalGenerateScorecardPdf('${data.roundId}','download')">📄 PDF</button>`:''}${data.roundId?`<button class="btn2" onclick="openPersonalRoundAmounts('${data.roundId}')">個人收支</button>`:''}<button class="btn2" onclick="shareRoundAchievements()">📤 分享</button><button onclick="document.getElementById('roundAchievementOverlay').remove()">完成</button></div></div>`;
+  overlay.innerHTML=`<div class="achievement-panel"><h2>🏆 回合獎項</h2>${data.savedConfirmed?'<p class="ok">回合已完整儲存</p>':''}${data.fromHistory?'<p class="small">'+(data.originalSnapshot?'原始儲存獎項':'歷史回合（依既有成績重建）')+'</p>':''}<div class="small" style="text-align:center">${adminEscapeHtml(data.title)} · ${adminEscapeHtml(data.course)}</div><div class="achievement-list">${data.awards.map(a=>`<div class="achievement-item ${a.best?'personal-best':''}"><div class="achievement-icon">${adminEscapeHtml(a.icon)}</div><div><b>${adminEscapeHtml(a.label)}</b><div class="small">${adminEscapeHtml(a.player)}</div></div><div class="achievement-value">${adminEscapeHtml(a.value)}</div></div>`).join('')}</div>${data.gameRound?FortisGameModes.gross(data.gameRound,adminEscapeHtml)+FortisHighLowUI.allBoards(data.gameRound,17)+individualBattleHtml(data.gameRound):''}${renderUnluckyTrend(data.unluckyTrend)}<div class="achievement-actions">${data.fromHistory?`<button class="btn2" onclick="historicalGenerateScorecardPdf('${data.roundId}','download')">📄 PDF</button>`:''}${data.roundId?`<button class="btn2" onclick="openPersonalRoundAmounts('${data.roundId}')">個人收支</button>`:''}<button class="btn2" onclick="shareRoundAchievements()">📤 分享</button><button onclick="document.getElementById('roundAchievementOverlay').remove()">完成</button></div></div>`;
   overlay._achievementData=data;document.body.appendChild(overlay);
 }
 async function shareRoundAchievements(){
@@ -3154,10 +3158,21 @@ if(lastPlayedHole<0){alert('No scores entered yet.');return;}
 if(round.tournament){try{await flushTournamentSync();}catch(e){throw Error(FortisTournament.errorMessage(e));}}
 const completedRound=JSON.parse(JSON.stringify(round));
 const priorScores=[...db.scores];
+// Freeze the award presentation before the first write, including personal records.
+// Retries reuse the original envelope and never recalculate an already frozen award.
+let frozenAwards=round.saveEnvelope?.round?.course_data?.[0]?.roundAwards||(round.vegasFortisRoundId?round.roundAwards:null);
+if(!frozenAwards){
+ const built=buildRoundAchievements(completedRound,priorScores);
+ if(Array.isArray(built.awards)){
+  frozenAwards=JSON.parse(JSON.stringify({version:1,title:built.title,course:built.course,awards:built.awards,unluckyTrend:built.unluckyTrend??null,multipleGames:!!built.gameRound}));
+  if(!round.saveEnvelope){round.roundAwards=frozenAwards;saveActiveRound();}
+ }
+}
 let persistedCourseData=round.course.map(h=>({...h,...(round.playingOrder?{playingOrder:round.playingOrder}:{}),larryMode:round.larryMode===true,...(round.individualBonusVersion===2?{individualBattleMode:round.individualBattleMode,individualBonusVersion:2}:{}),...(round.selectedGames||round.separateGame||['highLowTotal','highLow'].includes(round.gameMode)?{gameMode:round.gameMode,separateGame:round.separateGame===true,vegasDraw:round.vegasDraw,vegasPairingMethod:round.vegasPairingMethod,...(round.highLowPairingMethod?{highLowPairingMethod:round.highLowPairingMethod,...(round.highLowPartners?{highLowPartners:round.highLowPartners}:{})}:{}),...(round.selectedGames?{selectedGames:round.selectedGames}:{})}:{} )}));
+if(frozenAwards&&persistedCourseData.length)persistedCourseData[0].roundAwards=frozenAwards;
 let round_id;
 if(round.reliableSaveVersion===1){
- if(!round.saveEnvelope)round.saveEnvelope=FortisReliableSave.build(round,activeSeason,calcIndividual,nextGive,FortisGameModes);
+ if(!round.saveEnvelope)round.saveEnvelope=FortisReliableSave.build(round,activeSeason,calcIndividual,nextGive,FortisGameModes,frozenAwards);
  saveActiveRound();
  setProductionStatus('正在確認完整儲存，請勿關閉頁面。');
  roundSync.pending();
@@ -3193,7 +3208,7 @@ for(const mode of FortisGameModes.selected(round).filter(m=>['highLowTotal','hig
 if(round.securityVersion===1){round.securitySavingComplete=true;saveActiveRound();}
 await FortisRoundSecurity.finish(sb,round);
 }
-const achievements={...buildRoundAchievements(completedRound,priorScores),roundId:round_id,savedConfirmed:round.reliableSaveVersion===1};localRounds.push(round);await endActiveScoringSession();await loadAll();clearActiveRound();round=null;renderSummary();showPage('summary');const peoriaStarted=completedRound.players.length>1&&typeof FortisPeoriaUI!=='undefined'&&FortisPeoriaUI.afterSave(completedRound,round_id);if(!peoriaStarted)setTimeout(()=>showRoundAchievements(achievements),120);
+const achievements={...(frozenAwards?{...frozenAwards,gameRound:frozenAwards.multipleGames?completedRound:null}:buildRoundAchievements(completedRound,priorScores)),roundId:round_id,savedConfirmed:round.reliableSaveVersion===1};localRounds.push(round);await endActiveScoringSession();await loadAll();clearActiveRound();round=null;renderSummary();showPage('summary');const peoriaStarted=completedRound.players.length>1&&typeof FortisPeoriaUI!=='undefined'&&FortisPeoriaUI.afterSave(completedRound,round_id);if(!peoriaStarted)setTimeout(()=>showRoundAchievements(achievements),120);
 }catch(e){errorMonitor.report('save_unconfirmed');if(round?.saveEnvelope){try{saveActiveRound();}catch{}setProductionStatus('儲存尚未確認，草稿已保留。請按儲存重試。','bad');alert('儲存尚未確認，請按儲存重試。草稿仍保留，不會重複建立回合。\n'+e.message);}else alert('Save failed: '+e.message)}finally{roundActionPending=false;}}
 function renderHeadToHead(){
   let records={};
@@ -4490,7 +4505,7 @@ function renderAdminDashboard(){
     <div class="admin-health ${healthClass}"><div class="admin-health-dot"></div><div class="admin-health-copy"><b>資料庫健康：${healthTitle}</b><div class="small">${r.issues.length?`${r.issues.length} 個項目需要檢查 · 缺 GPS ${r.missingGps} · 重複資料 ${r.duplicateRows}`:'球場、洞資料、GPS 與組合檢查均通過。'}</div></div><div class="admin-health-actions"><button class="btn2" onclick="toggleAdminHealthDetails()">查看檢查結果</button><button class="btn2" onclick="loadAll().then(renderAdmin)">重新同步</button></div></div>
     <div id="adminHealthDetails" class="hidden">${renderAdminHealthIssues(r)}</div>
     <div class="admin-shortcuts"><button onclick="openScorecardImportWizard()">📷 匯入記分卡</button><button class="btn2" onclick="adminScrollTo('admManageCourse')">⛳ 球場管理</button><button class="btn2" onclick="adminScrollTo('adminUsers')">👤 帳號管理</button><button class="btn-red" onclick="adminResetStats()">♻️ 重設統計</button></div>
-    <div style="margin-top:8px"><button class="btn2" onclick="adminStartNewSeason()">🏆 開始新賽季</button></div>`;
+    <div style="margin-top:8px"><button class="btn2" onclick="adminStartNewSeason()">🏆 開始新賽季</button><button class="btn2" onclick="adminReviewUnfinishedRounds()">查看未完成回合</button><div id="unfinishedRounds" class="small"></div></div>`;
 }
 function renderAdminHealthIssues(report){
   if(!report.issues.length)return '<div class="scan-success"><b>✅ 無異常</b><div class="small">目前資料庫通過所有前端健康檢查。</div></div>';
@@ -4682,9 +4697,11 @@ async function openHistoricalRoundAchievements(roundId,button){
     const priorScores=db.scores.filter(score=>
       Number(score.round_id)<Number(rec.id)&&playedRound.players.includes(score.player_name)
     );
+    const snapshot=rec.course_data?.[0]?.roundAwards;
+    const originalSnapshot=snapshot?.version===1&&Array.isArray(snapshot.awards);
     showRoundAchievements({
-      ...buildRoundAchievements(playedRound,priorScores),
-      roundId:Number(rec.id),fromHistory:true
+      ...(originalSnapshot?{...snapshot,gameRound:snapshot.multipleGames?playedRound:null}:buildRoundAchievements(playedRound,priorScores)),
+      roundId:Number(rec.id),fromHistory:true,originalSnapshot
     });
   }catch(error){
     alert('無法開啟回合獎項：'+error.message);
@@ -5315,6 +5332,22 @@ async function adminResetStats(){
   }
 }
 
+async function adminReviewUnfinishedRounds(){
+ if(currentProfile?.role!=='admin')return;
+ const box=document.getElementById('unfinishedRounds');if(!box)return;
+ box.textContent='正在檢查…';
+ try{
+  const rows=await sb('rpc/fortis_unfinished_rounds',{method:'POST',body:'{}'});
+  if(!Array.isArray(rows))throw Error('無法確認未完成回合');
+  box.innerHTML=rows.length?rows.map(r=>`<div class="card"><b>${adminEscapeHtml(r.course||'未指定球場')}</b><div>${adminEscapeHtml(r.updated_at)} · 已輸入 ${Number(r.holes_with_scores)||0} 洞</div>${r.can_cancel&&/^\d{1,19}$/.test(String(r.id))?`<button class="btn2" onclick="adminCancelEmptyDraft('${r.id}')">取消空白草稿</button>`:'<p>請由記分員完成儲存或取消回合。</p>'}</div>`).join(''):'目前沒有未完成的受保護回合。';
+ }catch(e){box.textContent='檢查失敗：'+e.message;}
+}
+async function adminCancelEmptyDraft(id){
+ if(currentProfile?.role!=='admin'||!/^\d{1,19}$/.test(String(id)))return;
+ if(!confirm('取消此未輸入任何桿數的草稿？此操作不會刪除已儲存的歷史回合。'))return;
+ try{await sb('rpc/fortis_cancel_empty_draft',{method:'POST',body:JSON.stringify({p_session_id:id})});await adminReviewUnfinishedRounds();}
+ catch(e){alert('取消失敗：'+e.message);await adminReviewUnfinishedRounds();}
+}
 let seasonRolloverPending=false;
 async function adminStartNewSeason(){
   if(seasonRolloverPending)return;
@@ -5340,6 +5373,7 @@ async function adminStartNewSeason(){
     alert(`已開始「${seasonName}」。`);
   }catch(error){
     alert('開始新賽季未確認：'+error.message+'。請先重新同步，確認目前賽季。');
+    await adminReviewUnfinishedRounds();
   }finally{
     seasonRolloverPending=false;
   }

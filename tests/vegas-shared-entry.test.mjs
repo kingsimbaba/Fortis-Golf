@@ -37,7 +37,7 @@ test('Vegas adds a separate scoreboard while original score UI and default putts
  vm.runInContext(slice('function vegasLiveScoreboardHtml(','function vegasScoreboardHtml('),ctx);
  vm.runInContext(slice('function renderScore(){','function individualHtml(){'),ctx);
  ctx.round=fixture('individual8421');ctx.renderScore();const expected=box.innerHTML;
- ctx.round=fixture('vegas');ctx.renderScore();assert.match(box.innerHTML,/Vegas 累計點數/);assert.equal(box.innerHTML.replace(/<section id="vegasLiveScoreboard"[\s\S]*?<\/section>/,'').replace(/<div class="live-hole-pairing" id="legacyVegasPairing"[\s\S]*?<\/div>/,''),expected);assert.deepEqual(Array.from(ctx.round.putts,row=>Array.from(row)),Array.from({length:18},()=>[2,2,2,2]));
+ ctx.round=fixture('vegas');ctx.renderScore();assert.match(box.innerHTML,/Vegas 累計點數/);assert.equal(box.innerHTML.replace(/<details class="card score-disclosure"><summary>Vegas 即時戰況<\/summary>[\s\S]*?<\/section><\/details>/,'').replace(/<div class="live-hole-pairing" id="legacyVegasPairing"[\s\S]*?<\/div>/,''),expected);assert.deepEqual(Array.from(ctx.round.putts,row=>Array.from(row)),Array.from({length:18},()=>[2,2,2,2]));
  assert.equal((box.innerHTML.match(/class="team score-entry"/g)||[]).length,4);assert.doesNotMatch(box.innerHTML,/vegasScore[0-9]|跨組/);
 });
 test('Vegas saves normal scores and putts plus a separate results snapshot; retry does not repeat completed legacy writes',async()=>{
@@ -81,7 +81,7 @@ test('real score buttons and hole confirmation update 8421 and Vegas concurrentl
   assert.equal(ctx.roundHole,h+1);
   assert.deepEqual(Array.from(ctx.calcFortis(r).totals),fortis[h]);assert.deepEqual(V.calculate(r).totals,vegas[h]);
   assert.deepEqual(Array.from(ctx.calcFortis({...r,gameMode:'individual8421'}).totals),fortis[h]);
-  const leaderboard=box.innerHTML.split('<h2>8421 即時排行榜</h2>')[1].split('<section id="vegasLiveScoreboard"')[0];
+  const leaderboard=box.innerHTML.split('<summary>8421 即時排行榜</summary>')[1].split('<section id="vegasLiveScoreboard"')[0];
   r.players.forEach((name,i)=>assert.match(leaderboard,new RegExp('<b>'+name+'</b></div>\\s*<div class="score"[^>]*>'+fortis[h][i]+'</div>')));
  }
  // Correcting a previous score refreshes both totals and the displayed 8421 leaderboard.

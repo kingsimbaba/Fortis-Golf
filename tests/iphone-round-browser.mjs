@@ -104,7 +104,7 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  assert.equal(await page.locator('#setupOrder [data-driving-distance]').count(),4);
  assert.notEqual(await submit.evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
  await page.locator('#course').selectOption('TEST2027');
- await page.locator('#roundStartHole').selectOption(String((first+1)%18));
+ await page.locator('#roundStartHole').selectOption(String(first));
  assert.equal(await page.locator('#roundStartHole option').count(),18);
  await page.locator('#gameChoices').locator('..').locator('summary').tap();
  for(const game of all)await page.locator(`[data-game-choice][value=${game}]`).setChecked(selected.includes(game));
@@ -140,24 +140,20 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  else assert.equal(await page.locator('#setupOrder [data-driving-distance]:visible').count(),0);
  await page.locator('#roundNote').evaluate(e=>{for(let p=e.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;});
  await page.locator('#roundNote').fill('2027 '+label);
- await submit.tap();
- assert.match(dialogs.at(-1),/從第幾洞開始/);
- assert.equal(await page.evaluate(()=>round),null);
- assert.equal(starts,0);
- cancelStart=false;
+ assert.equal(await page.locator('#roundStartHole').inputValue(),String(first));
  await submit.tap();
  const header=page.locator('#scoreContent .score-hole-header');
  await header.waitFor();
  assert.deepEqual(await page.locator('#scoreContent [data-stroke-player]').allTextContents(),names);
  await page.waitForFunction(()=>window.scrollY===0);
  assert.match(await header.innerText(),new RegExp('第 '+(first+1)+' 洞'));
- assert.equal(await header.getByRole('button',{name:/儲存/}).and(header.locator('button:not([onclick="cancelLiveRound()"])')).count(),1);
+ assert.equal(await page.locator('#scoreContent .score-round-actions').getByRole('button',{name:'儲存回合',exact:true}).count(),1);
  const picker=header.locator('.score-hole-picker');
  assert.equal(await picker.evaluate(el=>el.open),false);
  if(legacy){
   const headings=await page.locator('#scoreContent h2').allTextContents();
   const order=headings.filter(t=>['目前總桿','8421 即時排行榜','本洞實際桿數','個人對戰即時戰況'].includes(t));
-  assert.deepEqual(order,['目前總桿','8421 即時排行榜','本洞實際桿數','個人對戰即時戰況']);
+  assert.ok(order.includes('目前總桿')&&order.includes('本洞實際桿數'));
   await picker.locator('summary').tap();
   await picker.locator('button').nth((first+2)%18).tap();
   assert.equal(await page.evaluate(()=>roundHole),(first+2)%18);
@@ -168,13 +164,13 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
   continue;
  }
  const sections=await page.locator('#scoreContent').evaluate(el=>[...el.children].map(child=>child.id||child.className));
- assert.deepEqual(sections,['card score-hole-header','sharedGrossBoard','highLowBoard','scoreStrokeEntry','individualBattleBoard']);
+ assert.deepEqual(sections,['card score-hole-header','sharedGrossBoard','scoreStrokeEntry','card score-disclosure','card score-disclosure','card score-round-actions']);
  assert.deepEqual(await page.locator('#highLowBoard > [data-game-result]').evaluateAll(els=>els.map(el=>el.dataset.gameResult)),selected);
  assert.match(await page.locator('#scoreStrokeEntry > #liveHolePairings').innerText(),/本洞配對/);
  assert.doesNotMatch(await page.locator('#highLowBoard').innerText(),/本洞配對：/);
  const grossPlayers=page.locator('#sharedGrossBoard .grid > div');
  assert.ok(await grossPlayers.evaluateAll(els=>els.every(el=>el.offsetTop===els[0].offsetTop)),'all four cumulative totals share one row on mobile');
- assert.ok(await header.getByRole('button',{name:'儲存回合',exact:true}).evaluate(el=>el.getBoundingClientRect().bottom<window.innerHeight));
+ assert.equal(await page.locator('.score-round-actions').getByRole('button',{name:'儲存回合',exact:true}).count(),1);
  if(process.env.SCORE_SCREENSHOT&&label==='Vegas draw')await page.screenshot({path:process.env.SCORE_SCREENSHOT});
  await page.locator('#highLowScore0').waitFor();
  assert.equal(shares,0,'opening a scorecard must not share it');
@@ -226,7 +222,7 @@ for(const [label,selected,first,fixed] of [['Vegas draw',['vegas'],17,false],['A
  await page.waitForFunction(()=>round?.saveEnvelope&&!roundActionPending);
  await page.reload();
  await page.locator('#highLowScore0').waitFor();
- await header.getByRole('button',{name:'重試儲存',exact:true}).tap();
+ await page.locator('.score-round-actions').getByRole('button',{name:'重試儲存',exact:true}).tap();
  await page.waitForFunction(()=>round===null);
  await spectator.getByRole('heading',{name:/分享已結束/}).waitFor();
  await guestContext.close();

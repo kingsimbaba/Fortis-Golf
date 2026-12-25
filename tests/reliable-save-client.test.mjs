@@ -16,3 +16,21 @@ test('atomic payload preserves legacy score, putt and round fields',async()=>{
   const scores=requests.find(x=>x.path==='hole_scores').b.map(({round_id,...s})=>s);assert.deepEqual(payload.scores,scores);
  }
 });
+test('original award snapshot is frozen into the atomic envelope and reused after lost response',async()=>{
+ const r=fixture(M.MODES),awards=[{icon:'🏆',label:'生涯新低桿',player:'A',value:'72 桿',best:true}];
+ const original={title:'Original round',course:'Test',awards,unluckyTrend:{tied:true},gameRound:r};
+ let receipt,shown,builds=0;
+ const c=context(r,async(path,opts)=>{if(path==='rpc/fortis_round_command')return {creator_id:'creator'};const payload=JSON.parse(opts.body).payload;if(!receipt){receipt=payload;throw Error('response lost');}assert.deepEqual(payload,receipt);return {confirmed:true,round_id:12,already_saved:true};});
+ c.buildRoundAchievements=()=>{builds++;return original};
+ c.setTimeout=fn=>fn();c.showRoundAchievements=d=>shown=d;
+ vm.createContext(c);vm.runInContext(save,c);await c.saveRound();assert.deepEqual(receipt.round.course_data[0].roundAwards.awards,awards);
+ c.buildRoundAchievements=()=>assert.fail('retry must not recompute awards');
+ await c.saveRound();assert.equal(builds,1);assert.deepEqual(JSON.parse(JSON.stringify(shown.awards)),awards);assert.equal(shown.title,'Original round');assert.equal(shown.roundId,12);
+ const history=html.slice(html.indexOf('async function openHistoricalRoundAchievements('),html.indexOf('function historicalSafeFileName('));
+ c.historicalRoundData=async()=>({rec:{id:12,course_name:'Test',course_data:receipt.round.course_data},reconstructed:r,title:'Changed title'});
+ vm.runInContext(history,c);await c.openHistoricalRoundAchievements(12);assert.equal(shown.originalSnapshot,true);assert.equal(shown.title,'Original round');assert.deepEqual(JSON.parse(JSON.stringify(shown.awards)),awards);
+ // Old rounds can still be reconstructed and are explicitly labeled as such.
+ c.historicalRoundData=async()=>({rec:{id:11,course_name:'Test',course_data:[]},reconstructed:r,title:'Legacy'});
+ c.buildRoundAchievements=()=>({...original,title:'Legacy'});
+ await c.openHistoricalRoundAchievements(11);assert.equal(shown.originalSnapshot,false);assert.equal(shown.title,'Legacy');
+});

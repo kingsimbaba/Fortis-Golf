@@ -1,4 +1,4 @@
-const CACHE = 'fortis-golf-2026-12-23-peoria-save';
+const CACHE = 'fortis-golf-2026-12-25-season-awards';
 
 const ASSETS = [
   '/index.html',
@@ -7,7 +7,7 @@ const ASSETS = [
   '/scripts/error-monitor.js?v=2026.12.02.03',
   '/scripts/sync-status.js?v=2026.12.02.02',
   '/scripts/backup-validation.js?v=2026.12.02.02',
-  '/scripts/reliable-save.js?v=2026.12.10.03',
+  '/scripts/reliable-save.js?v=2026.12.25.01',
   '/scripts/round-security.js?v=2026.12.02.01',
   '/scripts/incremental-sync.js?v=2026.12.01.01',
   '/scripts/high-low.js?v=2026.12.10.03',

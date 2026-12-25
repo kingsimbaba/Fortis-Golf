@@ -13,7 +13,7 @@
     {
       "start": "function renderScore(){",
       "end": "function individualHtml(){",
-      "sha256": "76b7bfb4eee081ab5d4b03e27785cb575c1fe06a3075488efd8aad4acdaaa96a"
+      "sha256": "a7277592e7db621de9521f25a440be11e0644b93f4861c137b63518001d4af73"
     },
     {
       "start": "function vegasLiveScoreboardHtml(",
