@@ -694,7 +694,7 @@ th{color:var(--muted)}
     <div id="fgGlobePanel" hidden>
       <div class="fg-globe-head"><strong>全球球場探索</strong><button class="btn2" type="button" id="fgCloseGlobe">收合</button></div>
       <div class="fg-globe-stage"><canvas id="fgEarth" width="640" height="640" tabindex="0" aria-label="全球球場示意地球，拖曳或使用方向鍵旋轉，滑鼠滾輪、雙指或加減按鈕縮放">請使用下方國家及地區按鈕選擇球場。</canvas><span class="fg-map-caption" id="fgMapLevel">全球</span></div>
-      <p class="fg-globe-hint">拖曳旋轉 · 滾輪或雙指縮放 · 點擊金色標記<br>放大顯示地區界線（有圖資的地區）</p>
+      <p class="fg-globe-hint">拖曳旋轉 · 滾輪或雙指縮放<br>點選地區標記，下方顯示球場清單</p>
       <div class="fg-globe-actions">
         <button class="btn2" type="button" id="fgRotateLeft" aria-label="向左旋轉">←</button>
         <button class="btn2" type="button" id="fgRotateRight" aria-label="向右旋轉">→</button>
@@ -835,7 +835,10 @@ function courseAdminName(c){
   if(!c) return '';
   return [c.display_name_zh,c.display_name_ja,c.display_name].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' / ')||c.course_name;
 }
-const APP_BUILD_VERSION='2026.12.26.04';
+// Keep geographic identifiers stable; localize display text only.
+const JAPAN_AREA_LABELS=Object.freeze({"Hokkaido":"北海道","Tohoku":"東北","Kanto":"關東","Chubu":"中部","Kansai":"關西","Chugoku":"中國地方","Shikoku":"四國","Kyushu":"九州","Okinawa":"沖繩","Aomori":"青森","Iwate":"岩手","Miyagi":"宮城","Akita":"秋田","Yamagata":"山形","Fukushima":"福島","Ibaraki":"茨城","Tochigi":"栃木","Gunma":"群馬","Saitama":"埼玉","Chiba":"千葉","Tokyo":"東京","Kanagawa":"神奈川","Niigata":"新潟","Toyama":"富山","Ishikawa":"石川","Fukui":"福井","Yamanashi":"山梨","Nagano":"長野","Gifu":"岐阜","Shizuoka":"靜岡","Aichi":"愛知","Mie":"三重","Shiga":"滋賀","Kyoto":"京都","Osaka":"大阪","Hyogo":"兵庫","Nara":"奈良","Wakayama":"和歌山","Tottori":"鳥取","Shimane":"島根","Okayama":"岡山","Hiroshima":"廣島","Yamaguchi":"山口","Tokushima":"德島","Kagawa":"香川","Ehime":"愛媛","Kochi":"高知","Fukuoka":"福岡","Saga":"佐賀","Nagasaki":"長崎","Kumamoto":"熊本","Oita":"大分","Miyazaki":"宮崎","Kagoshima":"鹿兒島"});
+function japanAreaLabel(value){return Object.prototype.hasOwnProperty.call(JAPAN_AREA_LABELS,value)?JAPAN_AREA_LABELS[value]:value;}
+const APP_BUILD_VERSION='2026.12.26.05';
 const errorMonitor=FortisErrorMonitor.create({version:APP_BUILD_VERSION,ready:()=>!!currentSession?.access_token,send:event=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);return sb('rpc/fortis_monitor_record',{method:'POST',body:JSON.stringify(event),signal:controller.signal}).finally(()=>clearTimeout(timer));}});
 let fortisUpdateReloading=false;
 let fortisStartupPending=true, fortisLoginLoads=0, fortisDataLoad=null, fortisSeasonLoad=null;
@@ -1608,7 +1611,7 @@ function renderRecentCourses(){
         .filter(Boolean)
     )].sort();
 
-    regions.forEach(r => regionSel.add(new Option(r, r)));
+    regions.forEach(r => regionSel.add(new Option(!selectedCountry||selectedCountry==='Japan'?japanAreaLabel(r):r, r)));
 
     if([...regionSel.options].some(o => o.value === previousRegion)){
       regionSel.value = previousRegion;
@@ -1646,7 +1649,7 @@ function updatePrefectureFilter(){
         .filter(Boolean)
     )].sort();
 
-    prefectures.forEach(p => prefectureSel.add(new Option(p, p)));
+    prefectures.forEach(p => prefectureSel.add(new Option(!selectedCountry||selectedCountry==='Japan'?japanAreaLabel(p):p, p)));
 
     if([...prefectureSel.options].some(o => o.value === previousPrefecture)){
       prefectureSel.value = previousPrefecture;
@@ -6190,7 +6193,7 @@ let model=[],tile=null,globeImage=null,surface=null,surfaceCtx=null,screenSize=0
 let shapes=null,boundaryShapes=[],landReady=false,assetsStarted=false,settleTimer=0,dragQuality=false;
 const pointers=new Map();let gestureMoved=0,pinched=false;
 const translations={Kansai:'關西',Kyushu:'九州',Shikoku:'四國',Kanto:'關東',Chubu:'中部',Tohoku:'東北',Hokkaido:'北海道',Chugoku:'中國地方',Okinawa:'沖繩',Hyogo:'兵庫',Fukuoka:'福岡',Tokushima:'德島',Osaka:'大阪',Kyoto:'京都',Tokyo:'東京',North:'北部',Central:'中部',South:'南部',East:'東部','East China':'華東','Dong Nai':'同奈','Ho Chi Minh City':'胡志明市','Ho Tram':'胡川'};
-const areaLabel=s=>translations[s]||s;
+const areaLabel=s=>translations[s]||japanAreaLabel(s);
 const TW_RADIUS=35;
 // Approximate city centers. These are nearby-course searches, not administrative boundaries.
 const taiwanCities=[
@@ -6531,38 +6534,22 @@ function zoomAt(value,x=VIEW/2,y=VIEW/2){
   }
   setZoom(target);
 }
-function coursePins(key,region='',pref=''){
-  const found=new Map();
-  for(const c of areaRows(key,region,pref)){
-    const p=coord(c),club=playableClub(c);if(!p||!club||found.has(club.value))continue;
-    found.set(club.value,{kind:'course',country:key,key:club.value,label:club.label,...p});
-  }
-  return [...found.values()];
-}
 function mapItems(){
   if(zoom<2.2)return model;
-  if(mode==='gps'&&gpsPoint)return nearby.slice(0,20).map(r=>({kind:'course',key:r.value,country:r.key,label:r.label,lat:r.lat,lon:r.lon}));
-  if(mode==='city'&&focusedCity&&zoom>=14){
-    return rank(focusedCity.lat,focusedCity.lon).filter(r=>r.key===focusedCity.country&&r.d<=TW_RADIUS).map(r=>({kind:'course',key:r.value,country:r.key,label:r.label,lat:r.lat,lon:r.lon}));
-  }
   const pins=[];
-  // Zoom reveals areas by location, even without first selecting a country.
+  // Only geographic areas are shown on the globe. Clubs stay in the selectable
+  // results list, including GPS and city-nearby results.
   for(const c of model){
     const k=c.key,regions=areaGroups(k,'region');
     const cities=availableCities(k);
     if(cities.length&&zoom>=10){pins.push(...cities);continue;}
-    if(zoom>=16&&k===focusedCountry&&(focusedPrefecture||(!areaGroups(k,'prefecture',focusedRegion).length&&focusedRegion))){
-      pins.push(...coursePins(k,focusedRegion,focusedPrefecture));
-      continue;
-    }
-    if(zoom>=13&&(!cities.length)){
+    if(zoom>=13&&!cities.length){
       const prefs=areaGroups(k,'prefecture');
       if(prefs.length){pins.push(...prefs,...regions.filter(r=>!prefs.some(p=>p.region===r.key)));continue;}
     }
     if(regions.length){pins.push(...regions);continue;}
     const prefs=areaGroups(k,'prefecture');
     if(prefs.length){pins.push(...prefs);continue;}
-    if(zoom>=16){pins.push(...coursePins(k));continue;}
     pins.push(c);
   }
   return pins;
@@ -6572,14 +6559,13 @@ function markerSelected(p){
   if(p.kind==='region')return p.country===focusedCountry&&p.key===focusedRegion;
   if(p.kind==='prefecture')return p.country===focusedCountry&&p.region===focusedRegion&&p.key===focusedPrefecture;
   if(p.kind==='city')return mode==='city'&&p.key===focusedCity?.key;
-  return p.country===focusedCountry&&p.key===courseSelect.value;
+  return false;
 }
 function markerAction(p){
   if(p.kind==='country')selectCountry(p.key,true);
   else if(p.kind==='region')selectRegion(p.country,p.key);
   else if(p.kind==='prefecture')selectPrefecture(p.country,p.region,p.key);
   else if(p.kind==='city')selectCity(p);
-  else if(p.kind==='course'&&!choosePlayable(p.country,p.key))setStatus('找不到此球場的可選組合，請改用一般搜尋。');
 }
 function draw(){
   raf=0;if(panel.hidden||!ctx)return;
@@ -6612,11 +6598,11 @@ function draw(){
   if(zoom<1.7){ctx.strokeStyle='#91b3c17a';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(320,320,R*zoom,0,Math.PI*2);ctx.stroke();}
   markers=mapItems().filter(p=>Number.isFinite(p.lon)&&Number.isFinite(p.lat)).map(p=>({...p,...project(p.lon,p.lat)})).filter(p=>p.z>.035&&p.x>=5&&p.x<=635&&p.y>=5&&p.y<=635);
   const kinds=new Set(markers.map(p=>p.kind));
-  $('fgMapLevel').textContent=zoom<2.2?'全球':mode==='gps'?'附近球場':mode==='city'?'城市周邊':kinds.has('course')?'球場':kinds.has('city')?'城市與地區':kinds.has('prefecture')?'地區與縣市':kinds.has('region')?'地區':'國家';
+  $('fgMapLevel').textContent=zoom<2.2?'全球':mode==='gps'?'GPS 定位':mode==='city'?'城市周邊':kinds.has('city')?'城市與地區':kinds.has('prefecture')?'地區與縣市':kinds.has('region')?'地區':'國家';
   markers.sort((a,b)=>Number(markerSelected(a))-Number(markerSelected(b)));
   for(const p of markers){
-    const selected=markerSelected(p),course=p.kind==='course';ctx.fillStyle=selected?'#fbe8a950':'#d1aa5738';ctx.beginPath();ctx.arc(p.x,p.y,selected?14:course?8:11,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle=selected?'#ffdf88':p.kind==='city'?'#ffe0a0':'#d9b86a';ctx.strokeStyle='#13212b';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(p.x,p.y,selected?6.5:course?4:5.5,0,Math.PI*2);ctx.fill();ctx.stroke();
+    const selected=markerSelected(p);ctx.fillStyle=selected?'#fbe8a950':'#d1aa5738';ctx.beginPath();ctx.arc(p.x,p.y,selected?14:11,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=selected?'#ffdf88':p.kind==='city'?'#ffe0a0':'#d9b86a';ctx.strokeStyle='#13212b';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(p.x,p.y,selected?6.5:5.5,0,Math.PI*2);ctx.fill();ctx.stroke();
   }
   ctx.font='bold 17px system-ui, sans-serif';ctx.textBaseline='middle';
   const labels=[];
