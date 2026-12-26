@@ -694,7 +694,7 @@ th{color:var(--muted)}
     <div id="fgGlobePanel" hidden>
       <div class="fg-globe-head"><strong>全球球場探索</strong><button class="btn2" type="button" id="fgCloseGlobe">收合</button></div>
       <div class="fg-globe-stage"><canvas id="fgEarth" width="640" height="640" tabindex="0" aria-label="全球球場示意地球，拖曳或使用方向鍵旋轉，滑鼠滾輪、雙指或加減按鈕縮放">請使用下方國家及地區按鈕選擇球場。</canvas><span class="fg-map-caption" id="fgMapLevel">全球</span></div>
-      <p class="fg-globe-hint">拖曳旋轉 · 滾輪或雙指縮放 · 點擊金色標記</p>
+      <p class="fg-globe-hint">拖曳旋轉 · 滾輪或雙指縮放 · 點擊金色標記<br>放大顯示地區界線（有圖資的地區）</p>
       <div class="fg-globe-actions">
         <button class="btn2" type="button" id="fgRotateLeft" aria-label="向左旋轉">←</button>
         <button class="btn2" type="button" id="fgRotateRight" aria-label="向右旋轉">→</button>
@@ -708,6 +708,7 @@ th{color:var(--muted)}
       <div id="fgRegionGroup" class="fg-location-group" hidden><strong>地區</strong><div id="fgRegions" class="fg-location-chips" aria-label="地區"></div></div>
       <div id="fgPrefectureGroup" class="fg-location-group" hidden><strong>縣市 / Prefecture</strong><div id="fgPrefectures" class="fg-location-chips" aria-label="縣市或都道府縣"></div></div>
       <div id="fgCityGroup" class="fg-location-group" hidden><strong>城市周邊 · 35 公里直線距離</strong><div id="fgCities" class="fg-location-chips" aria-label="城市周邊球場"></div></div>
+      <p class="fg-globe-hint" style="font-size:10px">底圖：<a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>；界線：<a href="https://github.com/ricewin/simplify-japan-geojson" target="_blank" rel="noopener">日本國土交通省／簡化圖資（CC BY 4.0）</a>、<a href="https://github.com/g0v/twgeojson" target="_blank" rel="noopener">台灣 g0v</a>、<a href="https://github.com/yapweijun1996/Singapore-3D-Map-Demo/blob/main/docs/DATA.md" target="_blank" rel="noopener">新加坡 URA</a></p>
       <div class="fg-globe-results"><p id="fgGlobeStatus" role="status" aria-live="polite"></p><div id="fgGlobeResults"></div></div>
     </div>
     <details><summary>搜尋與篩選球場</summary><label>國家</label>
@@ -834,7 +835,7 @@ function courseAdminName(c){
   if(!c) return '';
   return [c.display_name_zh,c.display_name_ja,c.display_name].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' / ')||c.course_name;
 }
-const APP_BUILD_VERSION='2026.12.26.03';
+const APP_BUILD_VERSION='2026.12.26.04';
 const errorMonitor=FortisErrorMonitor.create({version:APP_BUILD_VERSION,ready:()=>!!currentSession?.access_token,send:event=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);return sb('rpc/fortis_monitor_record',{method:'POST',body:JSON.stringify(event),signal:controller.signal}).finally(()=>clearTimeout(timer));}});
 let fortisUpdateReloading=false;
 let fortisStartupPending=true, fortisLoginLoads=0, fortisDataLoad=null, fortisSeasonLoad=null;
@@ -6185,7 +6186,8 @@ const coord=c=>{
 const norm=v=>((v+180)%360+360)%360-180;
 const latClamp=v=>Math.max(-85,Math.min(85,v));
 let lon=121,lat=24,zoom=1,mode='country',focusedCountry='',focusedRegion='',focusedPrefecture='',focusedCity=null,gpsPoint=null,nearby=[],markers=[],raf=0,gpsRequest=0;
-let model=[],texture=null,screen=null,globeImage=null,surface=null,surfaceCtx=null;
+let model=[],tile=null,globeImage=null,surface=null,surfaceCtx=null,screenSize=0;
+let shapes=null,boundaryShapes=[],landReady=false,assetsStarted=false,settleTimer=0,dragQuality=false;
 const pointers=new Map();let gestureMoved=0,pinched=false;
 const translations={Kansai:'關西',Kyushu:'九州',Shikoku:'四國',Kanto:'關東',Chubu:'中部',Tohoku:'東北',Hokkaido:'北海道',Chugoku:'中國地方',Okinawa:'沖繩',Hyogo:'兵庫',Fukuoka:'福岡',Tokushima:'德島',Osaka:'大阪',Kyoto:'京都',Tokyo:'東京',North:'北部',Central:'中部',South:'南部',East:'東部','East China':'華東','Dong Nai':'同奈','Ho Chi Minh City':'胡志明市','Ho Tram':'胡川'};
 const areaLabel=s=>translations[s]||s;
@@ -6241,9 +6243,9 @@ function setStatus(s){$('fgGlobeStatus').textContent=s;}
 function setLegacy(s){const node=$('gpsCourseStatus');if(node)node.textContent=s;}
 function clearResults(){$('fgGlobeResults').replaceChildren();}
 function setZoom(value){
-  zoom=Math.max(1,Math.min(32,Number(value)||1));
+  zoom=Math.max(1,Math.min(128,Number(value)||1));
   $('fgZoomValue').textContent=(zoom<10?zoom.toFixed(1).replace(/\.0$/,''):Math.round(zoom))+'×';
-  $('fgZoomOut').disabled=zoom<=1.001;$('fgZoomIn').disabled=zoom>=31.999;
+  $('fgZoomOut').disabled=zoom<=1.001;$('fgZoomIn').disabled=zoom>=127.999;
   schedule();
 }
 function center(p,z){
@@ -6405,8 +6407,8 @@ function nearbyGPS(){
     setStatus(message);setLegacy(message);
   },{enableHighAccuracy:true,timeout:12000,maximumAge:300000});
 }
-// Schematic coastline texture; country markers are anchored to actual coordinates.
-// All assets are generated locally; there is no external map or location request.
+// Geographic vector data are loaded from static same-origin assets when the globe opens.
+// The simple built-in shapes remain available if the detailed map is offline.
 const land=[
 [[-168,69],[-155,71],[-140,70],[-132,59],[-126,54],[-125,47],[-124,40],[-117,32],[-110,24],[-105,21],[-97,16],[-92,15],[-87,15],[-83,10],[-79,8],[-77,9],[-79,19],[-87,22],[-90,29],[-85,30],[-81,25],[-79,33],[-75,37],[-70,42],[-65,45],[-60,48],[-57,54],[-62,58],[-71,59],[-77,63],[-84,70],[-104,74],[-120,71],[-141,71],[-158,72]],
 [[-82,12],[-72,12],[-64,10],[-52,5],[-49,-2],[-35,-6],[-37,-15],[-43,-23],[-51,-29],[-55,-35],[-63,-42],[-67,-55],[-73,-50],[-75,-38],[-71,-29],[-76,-15],[-80,-4],[-81,4]],
@@ -6426,22 +6428,91 @@ const land=[
 [[47,-13],[50,-15],[49,-23],[44,-26],[43,-20]],[[80,10],[82,6],[80,6]],
 [[-180,-67],[-145,-73],[-100,-72],[-75,-65],[-65,-73],[-20,-71],[20,-70],[60,-68],[100,-66],[145,-70],[180,-67],[180,-90],[-180,-90]]
 ];
-const TEX_W=2160,TEX_H=1080,VIEW=640,R=278;
-function buildTexture(){
-  const t=document.createElement('canvas');t.width=TEX_W;t.height=TEX_H;const a=t.getContext('2d');
-  a.fillStyle='#214b62';a.fillRect(0,0,TEX_W,TEX_H);
-  for(const poly of land){
-    a.beginPath();poly.forEach(([x,y],i)=>{const xx=(x+180)*6,yy=(90-y)*6;i?a.lineTo(xx,yy):a.moveTo(xx,yy);});a.closePath();
-    a.fillStyle='#647f65';a.fill();a.strokeStyle='#a0ab85';a.lineWidth=1.1;a.stroke();
+const VIEW=640,R=278;
+function pathFrom(rings,closed){
+  const path=new Path2D();
+  for(const ring of rings){if(ring.length<2)continue;path.moveTo(ring[0][0],ring[0][1]);for(let i=1;i<ring.length;i++)path.lineTo(ring[i][0],ring[i][1]);if(closed)path.closePath();}
+  return path;
+}
+function makeShape(b,rings,closed=true,level=0){return {b,path:pathFrom(rings,closed),level};}
+function baseShapes(){
+  if(shapes)return;
+  shapes=land.map(poly=>{
+    const b=poly.reduce((a,p)=>[Math.min(a[0],p[0]),Math.min(a[1],p[1]),Math.max(a[2],p[0]),Math.max(a[3],p[1])],[180,90,-180,-90]);
+    return makeShape(b,[poly]);
+  });
+}
+function loadMapAssets(){
+  if(assetsStarted)return;assetsStarted=true;
+  // Same-origin public assets only. No GPS point or user information is sent.
+  fetch('/assets/fortis-land-50m-v1.json').then(r=>{if(!r.ok)throw Error('land '+r.status);return r.json();}).then(d=>{
+    if(!Array.isArray(d.land)||!d.land.length)throw Error('empty land');
+    shapes=d.land.map(([b,p,noStroke])=>({...makeShape(b,p),noStroke}));landReady=true;tile=null;schedule();
+  }).catch(e=>{console.warn('Detailed globe unavailable; local outline retained',e);});
+  fetch('/assets/fortis-boundaries-v1.json').then(r=>{if(!r.ok)throw Error('boundaries '+r.status);return r.json();}).then(d=>{
+    if(!Array.isArray(d.borders))throw Error('invalid boundaries');
+    boundaryShapes=d.borders.map(([b,p,level])=>makeShape(b,[p],false,level));tile=null;schedule();
+  }).catch(e=>{console.warn('Administrative boundaries unavailable',e);});
+}
+function coverage(){
+  // A spherical cap enclosing the entire visible canvas. Inverse projection
+  // samples inside this cap, including polar views and the antimeridian.
+  const a=Math.asin(Math.min(1,Math.SQRT2*VIEW/(2*R*zoom)))/deg;
+  if(zoom<2.2)return {center:0,half:180,bottom:-90,top:90,global:true,level:0};
+  const level=zoom>=48?2:zoom>=5?1:0;
+  const half=Math.abs(lat)+a>=89.99?180:Math.asin(Math.min(1,Math.sin(a*deg)/Math.cos(lat*deg)))/deg;
+  return {center:lon,half,bottom:Math.max(-90,lat-a),top:Math.min(90,lat+a),global:false,level};
+}
+function buildTile(c){
+  baseShapes();
+  const half=c.global?180:Math.min(180,Math.max(c.half*1.35,c.half+0.1));
+  const center=c.global?0:c.center,left=center-half,right=center+half;
+  const padding=(c.top-c.bottom)*.18;
+  const bottom=c.global?-90:Math.max(-90,c.bottom-padding);
+  const top=c.global?90:Math.min(90,c.top+padding);
+  const w=c.global?3072:1792,h=c.global?1536:1792;
+  const t=document.createElement('canvas');t.width=w;t.height=h;const a=t.getContext('2d',{willReadFrequently:true});
+  const sx=w/(right-left),sy=h/(top-bottom),unit=(top-bottom)/h;
+  a.fillStyle='#214b62';a.fillRect(0,0,w,h);
+  // Draw only paths whose geographic bounding boxes intersect this local tile.
+  function paint(items,lines){
+    for(const {b,path,level,noStroke} of items){
+      if(level>c.level||b[3]<bottom||b[1]>top)continue;
+      for(const offset of [-360,0,360]){
+        if(b[2]+offset<left||b[0]+offset>right)continue;
+        a.setTransform(sx,0,0,-sy,(offset-left)*sx,top*sy);
+        if(lines){a.strokeStyle=level===2?'#c4d2c28a':'#e7d7aaeb';a.lineWidth=unit*(level===2?1.65:2.7);a.lineJoin='round';a.lineCap='round';a.stroke(path);}
+        else{a.fillStyle='#647f65';a.fill(path,'evenodd');if(!noStroke){a.lineWidth=unit*1.1;a.strokeStyle='#a0ab85';a.stroke(path);}}
+      }
+    }
   }
-  a.lineWidth=1;a.strokeStyle='#c8e4db25';a.beginPath();
-  for(let x=0;x<TEX_W;x+=90){a.moveTo(x,0);a.lineTo(x,TEX_H);}
-  for(let y=0;y<TEX_H;y+=90){a.moveTo(0,y);a.lineTo(TEX_W,y);}
-  a.stroke();texture=a.getImageData(0,0,TEX_W,TEX_H).data;
-  const n=360;
-  surface=document.createElement('canvas');surface.width=n;surface.height=n;surfaceCtx=surface.getContext('2d');globeImage=surfaceCtx.createImageData(n,n);
-  screen=[];
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++)screen.push([4*(y*n+x),((x+.5)*VIEW/n-VIEW/2)/R,(VIEW/2-(y+.5)*VIEW/n)/R]);
+  paint(shapes,false);
+  // Subtle geographic graticule becomes finer as the view approaches an area.
+  a.setTransform(sx,0,0,-sy,-left*sx,top*sy);
+  const step=zoom<5?15:zoom<12?5:zoom<32?1:zoom<70?.5:.25;
+  a.lineWidth=unit*.8;a.strokeStyle='#c8e4db26';a.beginPath();
+  for(let x=Math.ceil(left/step)*step;x<=right;x+=step){a.moveTo(x,bottom);a.lineTo(x,top);}
+  for(let y=Math.ceil(bottom/step)*step;y<=top;y+=step){a.moveTo(left,y);a.lineTo(right,y);}
+  a.stroke();
+  if(c.level)paint(boundaryShapes,true);
+  a.setTransform(1,0,0,1,0,0);
+  tile={center,half,left,right,bottom,top,w,h,level:c.level,global:c.global,zoom,px:a.getImageData(0,0,w,h).data};
+}
+function ensureTile(){
+  const c=coverage(),offset=tile?norm(c.center-tile.center):0;
+  if(!tile||tile.global!==c.global||tile.level!==c.level||(!c.global&&Math.max(zoom/tile.zoom,tile.zoom/zoom)>1.65)||
+    (tile.half<179.999&&Math.abs(offset)+c.half>tile.half+.00001)||c.bottom<tile.bottom-.00001||c.top>tile.top+.00001)buildTile(c);
+}
+function resizeSurface(){
+  const width=canvas.getBoundingClientRect().width||420;
+  const output=Math.max(640,Math.min(1260,Math.round(width*Math.max(1,window.devicePixelRatio||1))));
+  if(canvas.width!==output||canvas.height!==output){canvas.width=output;canvas.height=output;}
+  ctx.setTransform(output/VIEW,0,0,output/VIEW,0,0);
+  const n=dragQuality?Math.min(output,480):output;
+  if(screenSize!==n){
+    surface=document.createElement('canvas');surface.width=n;surface.height=n;surfaceCtx=surface.getContext('2d');
+    globeImage=surfaceCtx.createImageData(n,n);screenSize=n;
+  }
 }
 function project(x,y){
   const a=(x-lon)*deg,b=y*deg,t=lat*deg,rr=R*zoom;
@@ -6454,7 +6525,7 @@ function geoAt(x,y){
   return {lat:Math.asin(Math.max(-1,Math.min(1,sy*c+z*s)))/deg,lon:norm(lon+Math.atan2(sx,z*c-sy*s)/deg)};
 }
 function zoomAt(value,x=VIEW/2,y=VIEW/2){
-  const target=Math.max(1,Math.min(32,value)),p=geoAt(x,y);
+  const target=Math.max(1,Math.min(128,value)),p=geoAt(x,y);
   if(p&&target>zoom){
     const f=1-zoom/target;lon=norm(lon+norm(p.lon-lon)*f);lat=latClamp(lat+(p.lat-lat)*f);
   }
@@ -6512,20 +6583,26 @@ function markerAction(p){
 }
 function draw(){
   raf=0;if(panel.hidden||!ctx)return;
-  if(!texture)buildTexture();
-  const a=lat*deg,c=Math.cos(a),s=Math.sin(a),l=lon*deg,px=globeImage.data;
-  for(const [i,x0,y0] of screen){
-    const x=x0/zoom,y=y0/zoom,r2=x*x+y*y;
-    if(r2>1){px[i+3]=0;continue;}
-    const z=Math.sqrt(1-r2),shade=.57+.43*Math.max(0,Math.min(1,-.32*x+.42*y+.85*z));
-    const yy=Math.asin(Math.max(-1,Math.min(1,y*c+z*s))),xx=Math.atan2(x,z*c-y*s)+l;
-    const tx=(((xx/Math.PI+1)*TEX_W/2%TEX_W)+TEX_W)%TEX_W,ty=Math.max(0,Math.min(TEX_H-1,(.5-yy/Math.PI)*TEX_H));
-    const u=Math.floor(tx),v=Math.floor(ty),j=(v*TEX_W+u)*4;
-    if(zoom>=4){
-      const f=tx-u,g=ty-v,ju=(v*TEX_W+(u+1)%TEX_W)*4,jv=(Math.min(v+1,TEX_H-1)*TEX_W+u)*4,juv=(Math.min(v+1,TEX_H-1)*TEX_W+(u+1)%TEX_W)*4;
-      for(let k=0;k<3;k++)px[i+k]=((texture[j+k]*(1-f)+texture[ju+k]*f)*(1-g)+(texture[jv+k]*(1-f)+texture[juv+k]*f)*g)*shade;
-    }else{px[i]=texture[j]*shade;px[i+1]=texture[j+1]*shade;px[i+2]=texture[j+2]*shade;}
-    px[i+3]=255;
+  loadMapAssets();resizeSurface();ensureTile();
+  const a=lat*deg,c=Math.cos(a),sinA=Math.sin(a),px=globeImage.data,n=screenSize;
+  const {w,h,left,center,bottom,top,right,px:tex}=tile;
+  const xScale=w/(right-left),yScale=h/(top-bottom),d=VIEW/n/(R*zoom),lonOffset=norm(lon-center);
+  for(let row=0;row<n;row++){
+    const y=(n/2-row-.5)*d,yy0=y*y;
+    for(let col=0;col<n;col++){
+      const i=(row*n+col)*4,x=(col+.5-n/2)*d,r2=x*x+yy0;
+      if(r2>1){px[i+3]=0;continue;}
+      const z=Math.sqrt(1-r2),shade=.57+.43*Math.max(0,Math.min(1,-.32*x+.42*y+.85*z));
+      const yy=Math.asin(Math.max(-1,Math.min(1,y*c+z*sinA)))/deg;
+      let relative=Math.atan2(x,z*c-y*sinA)/deg+lonOffset;
+      if(relative>=180)relative-=360;else if(relative< -180)relative+=360;
+      const long=center+relative;
+      const tx=Math.max(0,Math.min(w-1,(long-left)*xScale)),ty=Math.max(0,Math.min(h-1,(top-yy)*yScale));
+      const u=Math.floor(tx),v=Math.floor(ty),f=tx-u,g=ty-v,j=(v*w+u)*4;
+      const u1=Math.min(u+1,w-1),v1=Math.min(v+1,h-1),ju=(v*w+u1)*4,jv=(v1*w+u)*4,juv=(v1*w+u1)*4;
+      for(let k=0;k<3;k++)px[i+k]=((tex[j+k]*(1-f)+tex[ju+k]*f)*(1-g)+(tex[jv+k]*(1-f)+tex[juv+k]*f)*g)*shade;
+      px[i+3]=255;
+    }
   }
   surfaceCtx.putImageData(globeImage,0,0);ctx.clearRect(0,0,VIEW,VIEW);
   if(zoom<1.7){
@@ -6555,7 +6632,12 @@ function draw(){
     }
   }
 }
-function schedule(){if(!raf&&!panel.hidden&&ctx)raf=requestAnimationFrame(draw);}
+function schedule(){
+  if(panel.hidden||!ctx)return;
+  dragQuality=true;if(!raf)raf=requestAnimationFrame(draw);
+  clearTimeout(settleTimer);settleTimer=setTimeout(()=>{dragQuality=false;if(!raf&&!panel.hidden)raf=requestAnimationFrame(draw);},150);
+}
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(!panel.hidden)schedule();}).observe(canvas);
 function rotate(x,y=0){lon=norm(lon+x);lat=latClamp(lat+y);schedule();}
 function canvasPoint(x,y){const r=canvas.getBoundingClientRect();return {x:(x-r.left)*VIEW/r.width,y:(y-r.top)*VIEW/r.height};}
 canvas.addEventListener('pointerdown',e=>{
