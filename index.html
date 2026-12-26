@@ -603,6 +603,28 @@ th{color:var(--muted)}
 #setup .setup-player-options{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;margin-top:10px}
 #setup details>summary{cursor:pointer;min-height:44px;padding:10px 0;align-content:center}
 #setup summary span{float:right;max-width:67%;text-align:right;color:var(--muted)}
+/* Setup-only rule help; game controls and calculations remain independent. */
+.fortis-rule-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;min-width:0}
+.fortis-rule-row+.fortis-rule-row{border-top:1px solid var(--line)}
+.fortis-rule-row .toggle{min-width:0}
+.fortis-rule-row .fortis-rule-button{width:auto;min-height:44px;padding:8px 9px;margin:0;font-size:12px;white-space:nowrap;line-height:1.2;color:var(--text);border:1px solid var(--line);background:transparent}
+.fortis-rule-dialog{width:calc(100% - 28px);max-width:560px;max-height:86vh;max-height:86dvh;margin:auto;padding:0;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.fortis-rule-dialog::backdrop{background:rgba(0,0,0,.68)}
+.fortis-rule-head{display:flex;gap:12px;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--panel);padding:14px 16px;border-bottom:1px solid var(--line);z-index:1}
+.fortis-rule-head h2{margin:0;min-width:0;overflow-wrap:anywhere}
+.fortis-rule-head button{width:auto;min-height:44px;padding:7px 12px;white-space:nowrap;color:var(--text);background:transparent;border:1px solid var(--line)}
+.fortis-rule-body{padding:16px;font-size:14px;line-height:1.6}
+.fortis-rule-body h3{font-size:15px;margin:16px 0 5px}
+.fortis-rule-body h3:first-child{margin-top:0}
+.fortis-rule-body p{margin:5px 0 10px}
+.fortis-rule-body ul{padding-left:20px;margin:5px 0 12px}
+.fortis-rule-body li+li{margin-top:5px}
+.fortis-rule-body .fortis-rule-example{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)}
+.fortis-rule-body .fortis-rule-example p:last-child{margin-bottom:0}
+.fortis-rule-body table{width:100%;font-size:13px}
+.fortis-rule-body td,.fortis-rule-body th{padding:6px;text-align:left;white-space:normal}
+.fortis-rule-body .rule-points{text-align:right;font-variant-numeric:tabular-nums}
+
 #setup .setup-settings details+details{border-top:1px solid var(--line)}
 #setup .setup-start{margin:12px 0 0}
 #setup .setup-start button{width:100%;min-height:48px}
@@ -654,11 +676,11 @@ th{color:var(--muted)}
 <div id="gpsCourseStatus" class="gps-status small">尚未使用 GPS 偵測。</div></details>
   </div>
   <div class="card setup-card setup-settings" id="setupGamesAndBattles">
-    <details id="individualMatchupCard"><summary>個人對戰 <span id="setupBattleSummary"></span></summary><label class="toggle">
+    <details id="individualMatchupCard"><summary>個人對戰 <span id="setupBattleSummary"></span></summary><div class="fortis-rule-row"><label class="toggle">
   <input type="checkbox" id="useIndividualMatchups" checked onchange="toggleIndividualMatchups(this.checked)">
   啟用個人對戰
-</label><label for="countPar3Strokes">個人對戰模式</label><select id="countPar3Strokes"><option value="standard">Par 3 最後算</option><option value="scorecard">球場規定</option><option value="scorecardNoBonus">球場規定不算鳥跟鷹</option><option value="taipei">先讓4桿再讓5桿最後讓3桿洞</option></select><p class="small">僅影響個人對戰。除「球場規定不算鳥跟鷹」外，皆計算博蒂、老鷹及信天翁獎勵。</p><div id="matchupSetup" class="small">請先輸入球員，然後點選載入個人對戰。</div><button class="btn2" onclick="renderMatchups()">載入個人對戰</button></details>
-    <details><summary>遊戲 <span id="setupGameSummary"></span></summary><fieldset id="gameChoices"><legend>本組玩法（可複選）</legend><label class="toggle"><input type="checkbox" data-game-choice value="individual8421" checked onchange="FortisHighLowUI.setup()">8421（預設）</label><label class="toggle"><input type="checkbox" data-game-choice value="vegas" onchange="FortisHighLowUI.setup()">Vegas</label><label class="toggle"><input type="checkbox" data-game-choice value="highLowTotal" onchange="FortisHighLowUI.setup()">High-Low-Total</label><label class="toggle"><input type="checkbox" data-game-choice value="highLow" onchange="FortisHighLowUI.setup()">High-Low</label></fieldset><select id="gameMode" hidden aria-hidden="true" onchange="FortisHighLowUI.setup()"><option value="individual8421" selected>8421（預設）</option><option value="vegas">Vegas</option><option value="highLowTotal">High-Low-Total（獨立）</option><option value="highLow">High-Low（獨立）</option></select><p class="small" id="gameModeNote">可複選玩法。桿數只需輸入一次。</p></details>
+</label><button type="button" class="btn2 fortis-rule-button" aria-label="個人對戰：點此查看規則" onclick="openFortisGameRules('individualBattle')">查看規則 ›</button></div><label for="countPar3Strokes">個人對戰模式</label><select id="countPar3Strokes"><option value="standard">Par 3 最後算</option><option value="scorecard">球場規定</option><option value="scorecardNoBonus">球場規定不算鳥跟鷹</option><option value="taipei">先讓4桿再讓5桿最後讓3桿洞</option></select><p class="small">僅影響個人對戰。除「球場規定不算鳥跟鷹」外，皆計算博蒂、老鷹及信天翁獎勵。</p><div id="matchupSetup" class="small">請先輸入球員，然後點選載入個人對戰。</div><button class="btn2" onclick="renderMatchups()">載入個人對戰</button></details>
+    <details><summary>遊戲 <span id="setupGameSummary"></span></summary><fieldset id="gameChoices"><legend>本組玩法（可複選）</legend><div class="fortis-rule-row"><label class="toggle"><input type="checkbox" data-game-choice value="individual8421" checked onchange="FortisHighLowUI.setup()">8421（預設）</label><button type="button" class="btn2 fortis-rule-button" aria-label="8421：點此查看規則" onclick="openFortisGameRules('individual8421')">查看規則 ›</button></div><div class="fortis-rule-row"><label class="toggle"><input type="checkbox" data-game-choice value="vegas" onchange="FortisHighLowUI.setup()">Vegas</label><button type="button" class="btn2 fortis-rule-button" aria-label="Vegas：點此查看規則" onclick="openFortisGameRules('vegas')">查看規則 ›</button></div><div class="fortis-rule-row"><label class="toggle"><input type="checkbox" data-game-choice value="highLowTotal" onchange="FortisHighLowUI.setup()">High-Low-Total</label><button type="button" class="btn2 fortis-rule-button" aria-label="High-Low-Total：點此查看規則" onclick="openFortisGameRules('highLowTotal')">查看規則 ›</button></div><div class="fortis-rule-row"><label class="toggle"><input type="checkbox" data-game-choice value="highLow" onchange="FortisHighLowUI.setup()">High-Low</label><button type="button" class="btn2 fortis-rule-button" aria-label="High-Low：點此查看規則" onclick="openFortisGameRules('highLow')">查看規則 ›</button></div></fieldset><select id="gameMode" hidden aria-hidden="true" onchange="FortisHighLowUI.setup()"><option value="individual8421" selected>8421（預設）</option><option value="vegas">Vegas</option><option value="highLowTotal">High-Low-Total（獨立）</option><option value="highLow">High-Low（獨立）</option></select><p class="small" id="gameModeNote">可複選玩法。桿數只需輸入一次。</p></details>
   </div>
   <div class="card setup-card" id="setupPlayers">
     <div class="setup-heading"><h2 id="setupPlayersTitle">球員</h2><button class="btn2" onclick="loadLastGroup()">載入上一場</button></div>
@@ -688,8 +710,54 @@ th{color:var(--muted)}
   <button id="navData" onclick="showPage('data')">🗄️<br>資料</button>
   <button id="navAdmin" class="hidden" onclick="showPage('admin')">🔧<br>管理</button>
 </div>
+
+<dialog id="fortisGameRules" class="fortis-rule-dialog" aria-labelledby="fortisGameRulesTitle">
+  <div class="fortis-rule-head"><h2 id="fortisGameRulesTitle"></h2><button type="button" class="btn2" onclick="document.getElementById('fortisGameRules').close()">關閉</button></div>
+  <div id="fortisGameRulesBody" class="fortis-rule-body"></div>
+</dialog>
+<template id="fortisRules-individual8421">
+  <h3>配對方式</h3><ul><li>四人：第一個打的洞依開球距離排名，1＋4 對 2＋3；之後依上一個打的洞實際桿數由少到多排序，同桿保留前次排名。</li><li>三人：排名第 1 與第 3 合作，對上排名第 2；第 2 的個人點數乘以 2 作為隊伍點數。</li><li>一至兩人不計 8421 隊伍點數；兩人仍可啟用個人對戰。</li></ul>
+  <h3>每位球員的單洞點數（實際桿數）</h3>
+  <table><thead><tr><th>成績</th><th class="rule-points">點數</th></tr></thead><tbody><tr><td>信天翁（或更低桿）</td><td class="rule-points">32</td></tr><tr><td>老鷹 Eagle</td><td class="rule-points">16</td></tr><tr><td>博蒂 Birdie</td><td class="rule-points">8</td></tr><tr><td>標準桿 Par</td><td class="rule-points">4</td></tr><tr><td>柏忌 Bogey</td><td class="rule-points">2</td></tr><tr><td>雙柏忌 Double Bogey</td><td class="rule-points">1</td></tr><tr><td>三柏忌或更差</td><td class="rule-points">0</td></tr></tbody></table>
+  <h3>如何決定輸贏</h3><p>兩隊各自加總點數，點數較高的一隊獲勝。兩隊點數差為每位隊員的輸贏點數；三人局中，單人方的輸贏點數為差額的兩倍。</p>
+  <div class="fortis-rule-example"><b>例子：Par 4</b><p>A 隊 3、5 桿＝8＋2＝10 點<br>B 隊 4、5 桿＝4＋2＝6 點</p><p><b>A 隊每人 ＋4；B 隊每人 −4。</b></p></div>
+</template>
+<template id="fortisRules-vegas">
+  <h3>配對方式（四人）</h3><ul><li>第一個打的洞依開球距離排名，1＋4 對 2＋3。Vegas 單獨遊戲時也可抽籤指定搭檔；複選時使用距離排名。</li><li>之後依上一個打的洞實際桿數由少到多排序，同桿保留前次排名。</li></ul>
+  <h3>計算組合數</h3><p>同隊兩人的實際桿數接在一起，較小桿數放前面，例如 4、5 桿＝45。若有任一人達 10 桿以上，較大的桿數放前面，保留完整桿數（例如 5、10 桿＝105）。組合數較小的一隊獲勝，兩隊差額即輸贏點數。</p>
+  <h3>勝隊加倍</h3><p>博蒂 ×2、老鷹（或更低桿）×5、一桿進洞 ×10。只取勝隊最高倍率，不疊加，不翻轉組合數。平手 0 點。</p>
+  <div class="fortis-rule-example"><b>例子：Par 5</b><p>A 隊 4、5 桿＝45<br>B 隊 5、6 桿＝56<br>差額 11，A 隊有博蒂 ×2</p><p><b>A 隊每人 ＋22；B 隊每人 −22。</b></p></div>
+</template>
+<template id="fortisRules-highLowTotal">
+  <h3>配對方式（四人）</h3><ul><li>距離＋桿數（預設）：第一個打的洞依開球距離排名，1＋4 對 2＋3。之後依上一個打的洞的實際桿數由少到多排序；同桿保留前次排名。</li><li>6-6-6：第一位球員依事先選定的搭檔，每打完六洞換一次，三位搭檔各合作六洞。</li><li>可與其他玩法複選；隊伍點數及個人對戰分開計算。</li></ul>
+  <h3>每洞三項比較（實際桿數）</h3><ul><li>Low：兩隊各自最低桿互比。</li><li>High：兩隊各自最高桿互比。</li><li>Total：兩隊的兩人合計桿數互比。</li></ul><p>每項桿數較低者 ＋1 點、對手 −1 點；平手 0 點。</p><h3>加分</h3><p>博蒂 Birdie ＋1、老鷹 Eagle ＋3、信天翁 Albatross（或更低桿）＋5。隊友獎勵可累加，扣除對手獎勵後計入隊伍點數。</p>
+  <div class="fortis-rule-example"><b>例子：Par 4</b><p>A 隊 3、5 桿；B 隊 4、5 桿<br>Low ＋1、High 0、Total ＋1、博蒂 ＋1</p><p><b>A 隊每人 ＋3；B 隊每人 −3。</b></p></div>
+</template>
+<template id="fortisRules-highLow">
+  <h3>配對方式（四人）</h3><ul><li>距離＋桿數（預設）：第一個打的洞依開球距離排名，1＋4 對 2＋3。之後依上一個打的洞的實際桿數由少到多排序；同桿保留前次排名。</li><li>6-6-6：第一位球員依事先選定的搭檔，每打完六洞換一次，三位搭檔各合作六洞。</li><li>可與其他玩法複選；隊伍點數及個人對戰分開計算。</li></ul>
+  <h3>每洞兩項比較（實際桿數）</h3><ul><li>Low：兩隊各自最低桿互比。</li><li>High：兩隊各自最高桿互比。</li></ul><p>每項桿數較低者 ＋1 點、對手 −1 點；平手 0 點。<b>不比較兩人合計桿數。</b></p><h3>加分</h3><p>博蒂 Birdie ＋1、老鷹 Eagle ＋3、信天翁 Albatross（或更低桿）＋5。隊友獎勵可累加，扣除對手獎勵後計入隊伍點數。</p>
+  <div class="fortis-rule-example"><b>例子：Par 4</b><p>A 隊 3、5 桿；B 隊 4、5 桿<br>Low ＋1、High 0、博蒂 ＋1</p><p><b>A 隊每人 ＋2；B 隊每人 −2。</b></p></div>
+</template>
+<template id="fortisRules-individualBattle">
+  <h3>單洞對戰</h3><p>可選擇任意兩位球員進行個人對戰，並在開球前確認讓桿數。每洞以扣除讓桿後的桿數比較，勝 ＋1、負 −1、平 0。與隊伍遊戲分開計算。</p>
+  <h3>讓桿模式</h3><ul><li>Par 3 最後算：先依球洞差點分配給非 Par 3 洞，再分配 Par 3。</li><li>球場規定：依球場差點順序讓桿，包含 Par 3。</li><li>球場規定不算鳥跟鷹：同上，但不計任何低於標準桿的額外獎勵。</li><li>先讓4桿再讓5桿最後讓3桿洞：依 Par 4、Par 5、Par 3 的順序，各類再依球洞差點分配。</li></ul>
+  <h3>個人獎勵（除不計獎勵模式外）</h3><p>依實際桿數給予：博蒂 ＋1；老鷹在 Par 3／Par 4／Par 5 分別 ＋5／＋4／＋3；信天翁或更低桿 ＋10。雙方獎勵相減後，加上勝負洞差。</p>
+  <div class="fortis-rule-example"><b>例子：Par 4</b><p>A 打 4 桿；B 打 5 桿但獲讓 1 桿，淨桿數同為 4，所以本洞對戰平手。</p></div>
+  <h3>下次讓桿調整</h3><p>結算結果每差 3 點調整 1 桿：讓桿者勝則增加，受讓者勝則減少；若減至負數則互換讓桿方向。</p>
+</template>
 <script src="scripts/course-photos.js?v=2026.10.03.02"></script>
 <script>
+function openFortisGameRules(mode){
+  const titles={individual8421:'8421 遊戲規則',vegas:'Vegas 遊戲規則',highLowTotal:'High-Low-Total 遊戲規則',highLow:'High-Low 遊戲規則',individualBattle:'個人對戰規則'};
+  if(!Object.hasOwn(titles,mode))return;
+  const dialog=document.getElementById('fortisGameRules'),template=document.getElementById('fortisRules-'+mode);
+  if(!dialog||!template)return;
+  document.getElementById('fortisGameRulesTitle').textContent=titles[mode];
+  const body=document.getElementById('fortisGameRulesBody');
+  body.replaceChildren(template.content.cloneNode(true));
+  if(!dialog.open)dialog.showModal();
+  dialog.scrollTop=0;
+}
 let profilePlayer='';
 let scoreAnimationPlaying=false;
 let currentPage='home';
