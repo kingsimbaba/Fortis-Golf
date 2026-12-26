@@ -609,7 +609,7 @@ th{color:var(--muted)}
 </style>
 <link rel="stylesheet" href="styles/fortis-design.css?v=2026.10.03.02">
 </head><body>
-<header><div class="fortis-brand"><img class="fortis-logo" src="icon-192.png" width="48" height="48" alt="金龍與69旗幟"><h1>地獄倒霉鬼</h1></div><div id="userBar" class="small"></div></header><div class="wrap"><p id="roundSyncStatus" class="small" role="status" aria-live="polite"></p>
+<header><div class="fortis-brand"><img class="fortis-logo" src="icon-192.png" width="48" height="48" alt="金龍與69旗幟"><h1>地獄倒霉鬼</h1></div><div id="userBar" class="small"></div></header><div class="wrap"><p id="roundSyncStatus" class="small" role="status" aria-live="polite"></p><div id="seasonSyncNotice" class="card small" role="status" aria-live="polite" hidden></div>
 <section id="auth" class="page"><div class="card"><h2>登入</h2><p class="small">請輸入電子郵件再按登入即可.</p><div class="grid"><div><label>電子郵件</label><input id="auth電子郵件" type="email" placeholder="you@example.com"></div><div><label>密碼</label><input id="auth密碼" type="password" placeholder="密碼"></div><button onclick="signInUser()">登入</button><button class="btn2" onclick="signUpUser()">建立帳號</button><button id="forgotPassword" type="button" class="btn2" onclick="requestPasswordReset()">忘記密碼</button></div><div id="authMsg" class="small" style="margin-top:10px"></div></div></section>
 <section id="passwordReset" class="page hidden"><div class="card">
 <h2>重設密碼</h2><p class="small">請設定新密碼，完成後再登入。</p>
@@ -709,9 +709,84 @@ function courseAdminName(c){
   if(!c) return '';
   return [c.display_name_zh,c.display_name_ja,c.display_name].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' / ')||c.course_name;
 }
-const APP_BUILD_VERSION='2026.12.02.05';
+const APP_BUILD_VERSION='2026.12.26.01';
 const errorMonitor=FortisErrorMonitor.create({version:APP_BUILD_VERSION,ready:()=>!!currentSession?.access_token,send:event=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);return sb('rpc/fortis_monitor_record',{method:'POST',body:JSON.stringify(event),signal:controller.signal}).finally(()=>clearTimeout(timer));}});
 let fortisUpdateReloading=false;
+let fortisStartupPending=true, fortisLoginLoads=0, fortisDataLoad=null, fortisSeasonLoad=null;
+let fortisSeasonOwner=null;
+const fortisSeasonCachePrefix='fortisSeasonsV1:';
+function activeFortisSeason(rows){
+  const active=Array.isArray(rows)?rows.filter(s=>s?.active===true||s?.active==='true'||s?.active==='TRUE'):[];
+  return active.length===1&&Number.isSafeInteger(Number(active[0].id))&&Number(active[0].id)>0?active[0]:null;
+}
+function showSeasonSyncState(message='',busy=false){
+  const el=document.getElementById('seasonSyncNotice');if(!el)return;
+  el.hidden=!message;el.textContent='';
+  if(!message)return;
+  const label=document.createElement('span');label.textContent=message;el.appendChild(label);
+  if(!busy){
+    const retry=document.createElement('button');retry.type='button';retry.className='btn2';retry.style.cssText='width:auto;margin-left:8px';retry.textContent='重新同步';
+    retry.onclick=()=>{void loadAll().then(()=>{renderSummary();if(currentPage==='admin')renderAdmin();});};
+    el.appendChild(retry);
+  }
+}
+function initializeSeasonCache(owner){
+  if(fortisSeasonOwner===owner)return;
+  fortisSeasonOwner=owner;db.seasons=[];
+  if(owner){
+    try{const cached=JSON.parse(localStorage.getItem(fortisSeasonCachePrefix+owner)||'null');if(activeFortisSeason(cached))db.seasons=cached;}catch{}
+  }
+  showSeasonSyncState(owner?'正在確認目前賽季…':'',true);
+}
+function refreshFortisSeasons(){
+  const owner=currentUser?.id;
+  if(!owner||!currentSession||fortisUpdateReloading)return Promise.resolve(null);
+  initializeSeasonCache(owner);
+  if(fortisSeasonLoad?.owner===owner)return fortisSeasonLoad.promise;
+  const entry={owner,promise:null};
+  fortisSeasonLoad=entry;
+  showSeasonSyncState('正在確認目前賽季…',true);
+  entry.promise=(async()=>{
+    for(let attempt=0;attempt<3;attempt++){
+      if(currentUser?.id!==owner||fortisSeasonLoad!==entry)return null;
+      const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),6000);
+      try{
+        const rows=await sb('seasons?select=*&order=id',{signal:controller.signal});
+        if(currentUser?.id!==owner||fortisSeasonLoad!==entry)return null;
+        const active=activeFortisSeason(rows);
+        if(!active)throw Error('雲端未回傳唯一有效賽季');
+        db.seasons=rows;
+        try{localStorage.setItem(fortisSeasonCachePrefix+owner,JSON.stringify(rows));}catch{}
+        showSeasonSyncState();
+        return active;
+      }catch(e){
+        if(currentUser?.id!==owner||fortisSeasonLoad!==entry)return null;
+        if(attempt===2)console.warn('Season verification failed:',e);
+      }finally{clearTimeout(timeout);}
+      if(attempt<2)await new Promise(resolve=>setTimeout(resolve,attempt===0?350:900));
+    }
+    if(currentUser?.id!==owner||fortisSeasonLoad!==entry)return null;
+    showSeasonSyncState(activeFortisSeason(db.seasons)?'賽季尚未確認，暫時顯示上次資料；儲存前需重新確認。':'賽季尚未載入；儲存前需重新確認。');
+    return null;
+  })().finally(()=>{if(fortisSeasonLoad===entry)fortisSeasonLoad=null;});
+  return entry.promise;
+}
+async function requireVerifiedSeason(){
+  const active=await refreshFortisSeasons();
+  if(!active)throw Error('無法確認目前賽季，尚未儲存；請確認網路後重試。');
+  return active;
+}
+function fortisUpdateBlocked(){
+  return fortisStartupPending||fortisLoginLoads>0||!!fortisDataLoad||!!fortisSeasonLoad||roundActionPending||seasonRolloverPending||pendingLiveSyncs.size>0;
+}
+function beginFortisUpdate(){
+  if(fortisUpdateReloading)return false;
+  if(fortisUpdateBlocked()){
+    alert('資料正在同步或儲存，請稍候完成後再更新。');return false;
+  }
+  fortisUpdateReloading=true;
+  return true;
+}
 
 function showFortisUpdateBanner(serverVersion){
   if(document.getElementById('fortisUpdateBanner')) return;
@@ -798,8 +873,8 @@ async function checkForFortisUpdate() {
 }
 
 async function installFortisUpdate(){
-  if(fortisUpdateReloading) return;
-  fortisUpdateReloading=true;const latestSignature = await getFortisHtmlSignature();
+  if(!beginFortisUpdate()) return;
+  const latestSignature = await getFortisHtmlSignature();
 if (latestSignature) {
   localStorage.setItem(
     FORTIS_HTML_SIGNATURE_KEY,
@@ -862,7 +937,8 @@ async function refreshFortisAppForUser(){
   );
   if(!ok) return;
 
-  const button=event?.target;
+  if(!beginFortisUpdate())return;
+  const button=globalThis.event?.target;
   if(button){
     button.disabled=true;
     button.textContent='正在更新…';
@@ -900,7 +976,7 @@ async function refreshFortisAppForUser(){
 
 async function repairFortisApp(){
   const ok=confirm('這會清除 地獄倒霉鬼 的快取並重新載入，不會刪除 Supabase 的球局資料。確定繼續？');
-  if(!ok) return;
+  if(!ok||!beginFortisUpdate()) return;
 
   try{
     if('caches' in window){
@@ -1080,6 +1156,7 @@ async function leavePasswordReset(){
   }catch(error){msg.textContent=error.message||'請重新整理後再試。';}
 }
 function showAuth(msg=''){
+  initializeSeasonCache(null);fortisSeasonLoad=null;
   currentSession=null;currentUser=null;currentProfile=null;window.FortisPersonalAmounts?.clearMemory();
   document.querySelector('.nav').classList.add('hidden');
   document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));
@@ -1088,6 +1165,10 @@ function showAuth(msg=''){
   document.getElementById('authMsg').innerHTML=msg;
 }
 async function handleLoggedIn(session){
+  fortisLoginLoads++;
+  try{return await handleLoggedInCore(session);}finally{fortisLoginLoads--;}
+}
+async function handleLoggedInCore(session){
   const liveId = new URLSearchParams(window.location.search).get('live');
 
   if(liveId){
@@ -1103,6 +1184,7 @@ async function handleLoggedIn(session){
   }
 
   currentSession=session; currentUser=session.user;
+  initializeSeasonCache(currentUser.id);
   void errorMonitor.flush();
   await loadProfile();
   document.querySelector('.nav').classList.remove('hidden');
@@ -1169,6 +1251,8 @@ async function loadConfig(){try{let r=await fetch('/api/config',{cache:'no-store
 async function sb(path,opts={}){if(!SB.url||!SB.key) throw new Error('Missing Supabase config'); let r=await fetch(`${SB.url}/rest/v1/${path}`,{cache:'no-store',...opts,headers:{apikey:SB.key,Authorization:`Bearer ${currentSession?.access_token||SB.key}`,'Content-Type':'application/json','Cache-Control':'no-cache',Pragma:'no-cache',Prefer:'return=representation',...(opts.headers||{})}}); if(!r.ok){if(r.status===401&&!path.startsWith('rpc/fortis_monitor_'))errorMonitor.report('session_expired',401);let t=await r.text(); throw new Error(t)} return await r.json();}
 
 async function forceFullSync(button){
+  if(fortisUpdateReloading)return;
+  fortisLoginLoads++;
   if(button){button.disabled=true;button.textContent='同步中…';}
   try{
     if('caches' in window){
@@ -1189,12 +1273,13 @@ async function forceFullSync(button){
   }catch(e){
     alert('重新同步失敗：'+e.message);
   }finally{
+    fortisLoginLoads--;
     if(button){button.disabled=false;button.textContent='重新同步資料';}
   }
 }
 
 async function refreshAfterForeground(){
-  if(document.visibilityState!=='visible'||!currentSession||Date.now()-lastForegroundSync<15000) return;
+  if(fortisUpdateReloading||seasonRolloverPending||document.visibilityState!=='visible'||!currentSession||Date.now()-lastForegroundSync<15000) return;
   lastForegroundSync=Date.now();
   await loadAll();
   renderSummary();
@@ -1245,19 +1330,31 @@ async function loadPaged(path){
   return all;
 }
 const fortisIncrementalSync=FortisIncrementalSync.create();
-async function loadAll(){
+function loadAll(){
+  const owner=currentUser?.id;
+  if(!owner||!currentSession||fortisUpdateReloading)return Promise.resolve(false);
+  if(fortisDataLoad?.owner===owner)return fortisDataLoad.promise;
+  const previous=fortisDataLoad;
+  const entry={owner,promise:null};
+  fortisDataLoad=entry;
+  entry.promise=(async()=>{
+    if(previous)await previous.promise.catch(()=>{});
+    if(currentUser?.id!==owner||fortisUpdateReloading)return false;
+    initializeSeasonCache(owner);
+    return await loadAllCore(owner);
+  })().finally(()=>{if(fortisDataLoad===entry)fortisDataLoad=null;});
+  return entry.promise;
+}
+async function loadAllCore(owner){
 document.getElementById('dbStatus').innerHTML='<span class="small">正在載入雲端資料…</span>';
 if(document.getElementById('summaryContent'))document.getElementById('summaryContent').innerHTML='<div class="card loading-box">正在載入統計資料…</div>';
 try{const synced=await fortisIncrementalSync.load(currentUser?.id||'',sb,loadPaged);db.courses=synced.courses;db.holes=synced.holes;db.course_combos=synced.course_combos; db.matchups=await sb('matchups?select=*&order=id'); db.players=await sb('players?select=*&order=name').catch(()=>[]); db.rounds=await sb('fortis_rounds?select=*&order=id.desc&limit=30').catch(()=>[]); roundLibraryTotal=await fetchRoundLibraryTotal().catch(()=>db.rounds.length); db.scores=synced.hole_scores; db.history=await sb('matchup_history?select=*&order=id.desc&limit=200').catch(()=>[]);
 
-try{
-  db.seasons=await sb('seasons?select=*&order=id');
-}catch(e){
-  alert('Seasons load error: '+e.message);
-  db.seasons=[];
-}
+if(currentUser?.id!==owner)return false;
+const confirmedSeason=await refreshFortisSeasons();
+if(currentUser?.id!==owner)return false;
 
-localStorage.setItem('fortisLastSuccessfulSync',new Date().toISOString()); updateLastSyncStatus(); setProductionStatus(`資料已更新：${db.scores.length} 筆逐洞成績`); setupCourseSelect(); if(currentPage==='home')renderHome();if(currentPage==='costs')renderPersonalCosts(); document.getElementById('dbStatus').innerHTML=`<span class="ok">Supabase 已連線。</span> Courses: ${db.courses.length}, holes: ${db.holes.length}, matchups: ${db.matchups.length}, rounds: ${db.rounds.length}`; document.getElementById('dataView').innerHTML=`Courses ${db.courses.length}<br>Holes ${db.holes.length}<br>Matchups ${db.matchups.length}<br>Players ${db.players.length}<br>Rounds ${db.rounds.length}<br>History ${db.history.length}<br>Seasons ${db.seasons.length}`;}catch(e){errorMonitor.report('sync_failed');let retry=`<button class="btn2" onclick="loadAll()">重試載入</button>`;document.getElementById('dbStatus').innerHTML='<span class="bad">Supabase error: '+e.message+'</span> '+retry;if(document.getElementById('summaryContent'))document.getElementById('summaryContent').innerHTML=`<div class="card"><h2>資料載入失敗</h2><p class="bad">${e.message}</p>${retry}</div>`;}}
+if(confirmedSeason){localStorage.setItem('fortisLastSuccessfulSync',new Date().toISOString());updateLastSyncStatus();setProductionStatus(`資料已更新：${db.scores.length} 筆逐洞成績`);}else{setProductionStatus('部分資料已更新，賽季尚未確認。','bad');} setupCourseSelect(); if(currentPage==='home')renderHome();if(currentPage==='costs')renderPersonalCosts(); document.getElementById('dbStatus').innerHTML=`<span class="${confirmedSeason?'ok':'bad'}">${confirmedSeason?'Supabase 已連線。':'賽季尚未確認。'} </span> Courses: ${db.courses.length}, holes: ${db.holes.length}, matchups: ${db.matchups.length}, rounds: ${db.rounds.length}`; document.getElementById('dataView').innerHTML=`Courses ${db.courses.length}<br>Holes ${db.holes.length}<br>Matchups ${db.matchups.length}<br>Players ${db.players.length}<br>Rounds ${db.rounds.length}<br>History ${db.history.length}<br>Seasons ${db.seasons.length}`;return !!confirmedSeason;}catch(e){if(currentUser?.id!==owner)return false;showSeasonSyncState('資料同步未完成，賽季尚未確認。');errorMonitor.report('sync_failed');let retry=`<button class="btn2" onclick="loadAll()">重試載入</button>`;document.getElementById('dbStatus').innerHTML='<span class="bad">Supabase error: '+e.message+'</span> '+retry;if(document.getElementById('summaryContent'))document.getElementById('summaryContent').innerHTML=`<div class="card"><h2>資料載入失敗</h2><p class="bad">${e.message}</p>${retry}</div>`;}}
 function makePlayers(){
   let n=+(document.getElementById('playerCount')?.value || 4);
   const solo=n===1;
@@ -2115,7 +2212,7 @@ function requireRoundEditor(){
  alert('此回合已鎖定，或您不是本回合記分員。');return false;
 }
 function syncLiveRound(){
-  if(!round || roundActionPending || round.saveEnvelope || round.securityFinished) return Promise.resolve();
+  if(fortisUpdateReloading||!round || roundActionPending || round.saveEnvelope || round.securityFinished) return Promise.resolve();
   if(!requireRoundEditor())return Promise.resolve();
   const syncTicket=roundSync.ticket();
   const secureUpload=FortisRoundSecurity.sync(sb,round);
@@ -3146,13 +3243,20 @@ async function saveRound(){
 if(round&&!round.saveEnvelope&&!round.securitySavingComplete&&!requireRoundEditor())return;
 if(round&&!requireFortisPlayerNames(round.players))return;
 if(round?.gameMode==='crossGroup'){await saveCrossRound();return;}
-if(roundActionPending || !round) return;
+if(fortisUpdateReloading||seasonRolloverPending||roundActionPending || !round) return;
 if(FortisGameModes.multiple(round)||['highLowTotal','highLow'].includes(round.gameMode)||(round.gameMode==='vegas'&&round.separateGame)){if(round.scores.some(row=>row.some(s=>!Number.isInteger(s)||s<1||s>999))){alert('請完成全部 18 洞，桿數不會自動補標準桿。');return;}}
 roundActionPending=true;
 try{
 await Promise.all([...pendingLiveSyncs]);
+// New saves require live verification; previously submitted envelopes remain unchanged.
+let activeSeason;
+try{
+  activeSeason=await requireVerifiedSeason();
+  if(round.saveEnvelope&&!round.saveEnvelope.round?.season_id)throw Error('此待確認回合缺少賽季，請由管理員檢查後再儲存。');
+}catch(e){
+  saveActiveRound();setProductionStatus('賽季尚未確認，回合已保留。','bad');alert(e.message);return;
+}
 if(!round.saveEnvelope&&!round.securitySavingComplete)await FortisRoundSecurity.sync(sb,round);
-let activeSeason=db.seasons.find(s=>s.active===true || s.active==='true' || s.active==='TRUE');
 let lastPlayedHole=-1;for(let h=0;h<18;h++)if(round.scores[h].some(x=>x!==''))lastPlayedHole=h;
 if(lastPlayedHole<0){alert('No scores entered yet.');return;}
 if(round.tournament){try{await flushTournamentSync();}catch(e){throw Error(FortisTournament.errorMessage(e));}}
@@ -3341,7 +3445,7 @@ function buildSavedRoundForDashboard(rec){
 function dashboardSeasonRows(){
   const season=db.seasons.find(s=>s.active===true||s.active==='true'||s.active==='TRUE');
   const stats={};
-  const seasonRounds=db.rounds.filter(r=>!season||+r.season_id===+season.id);
+  const seasonRounds=season?db.rounds.filter(r=>+r.season_id===+season.id):[];
 
   seasonRounds.forEach(rec=>{
     const saved=buildSavedRoundForDashboard(rec);
@@ -3385,7 +3489,7 @@ function renderHome(){
   const rounds=dashboardRoundTotals(player);
   const scores=db.scores.filter(s=>s.player_name===player);
   const season=db.seasons.find(s=>s.active===true||s.active==='true'||s.active==='TRUE');
-  const seasonScores=season?scores.filter(s=>+s.season_id===+season.id):scores;
+  const seasonScores=season?scores.filter(s=>+s.season_id===+season.id):[];
   const seasonRounds=new Set(seasonScores.map(s=>String(s.round_id))).size;
   const avg=rounds.length?(rounds.reduce((t,r)=>t+r.total,0)/rounds.length).toFixed(1):'-';
   const birdies=scores.filter(s=>['Birdie','博蒂'].includes(s.score_type)||((+s.gross_score)-(+s.par)===-1)).length;
@@ -3395,7 +3499,7 @@ function renderHome(){
   const today=new Intl.DateTimeFormat('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'}).format(new Date());
   box.innerHTML=`<div class="home-hero"><div class="home-welcome"><div><div class="home-greeting">歡迎回來</div><div class="home-name">${adminEscapeHtml(player)}</div><div class="home-date">${today}</div></div>${active?'<div class="home-status">● 回合進行中</div>':''}</div><div class="home-actions">${active?'<button class="home-action primary" onclick="loadActiveRound();renderScore();showPage(\'scorePage\')">繼續未完成回合 →</button>':''}<button class="home-action ${active?'btn2':'primary'}" onclick="openNewRoundFromHome()">＋ 開始新回合</button><button class="home-action btn2" onclick="showPage('summary');setTimeout(()=>document.getElementById('roundLibrarySearch')?.scrollIntoView({behavior:'smooth'}),80)">回合紀錄 ↗</button></div><div class="home-utilities">${currentProfile?.role==='admin'?'<button class="home-action btn2" onclick="openScorecardImportWizard()">匯入球場記分卡</button>':''}<button class="home-action btn2" onclick="refreshFortisAppForUser()">更新應用程式</button></div></div>
   <div id="fortisHomeWeather"></div>${currentProfile?.role==='admin'?'<div id="homePlayerWarnings"></div>':''}
-  <div class="home-grid"><div class="card home-card full"><div class="fg-section-heading"><h2>個人統計</h2></div><div class="home-kpis"><div class="home-kpi"><b>${rounds.length}</b><span>生涯回合</span></div><div class="home-kpi"><b>${seasonRounds}</b><span>本季回合</span></div><div class="home-kpi"><b>${avg}</b><span>平均桿數</span></div><div class="home-kpi"><b>${birdies}</b><span>生涯博蒂</span></div></div></div>
+  <div class="home-grid"><div class="card home-card full"><div class="fg-section-heading"><h2>個人統計</h2></div><div class="home-kpis"><div class="home-kpi"><b>${rounds.length}</b><span>生涯回合</span></div><div class="home-kpi"><b>${season?seasonRounds:'—'}</b><span>本季回合</span></div><div class="home-kpi"><b>${avg}</b><span>平均桿數</span></div><div class="home-kpi"><b>${birdies}</b><span>生涯博蒂</span></div></div></div>
   <div class="card home-card"><div class="fg-section-heading"><h2>地獄倒楣鬼排行榜</h2></div>${leaders.length?leaders.map((r,i)=>`<div class="home-rank"><div class="home-medal">${String(i+1).padStart(2,'0')}</div><div><b>${adminEscapeHtml(r.name)}</b><div class="small">${r.rounds} 回合${r.avg!==null?` · 平均 ${r.avg.toFixed(1)}`:''}</div></div><div class="home-points"><span class="small" style="display:block">地獄倒楣鬼積分</span>${r.points>0?'+':''}${r.points.toFixed(0)}</div></div>`).join(''):'<p class="fg-empty">本季尚無地獄倒楣鬼成績。</p>'}</div>
   <div class="card home-card home-last-round" id="homeLastRound"><div class="fg-section-heading"><h2>最近一場</h2></div>${last?`<div class="home-course"><div class="fg-eyebrow">Course · 球場</div><div class="profile-name">${adminEscapeHtml(last.title||'高爾夫回合')}</div><div class="small" style="margin-top:7px">${adminEscapeHtml(last.course)}${last.combo?` · ${adminEscapeHtml(last.combo)}`:''}</div></div><div class="home-round-result"><div class="score">${last.total}<span>桿</span></div><div class="small">${adminEscapeHtml(last.date||'')}</div></div>`:'<p class="fg-empty">尚無已儲存回合。</p>'}</div>
   <div class="card home-card full"><div class="fg-section-heading"><h2>最近五場成績</h2></div><div class="home-form">${rounds.slice(0,5).map((r,i)=>`<div class="home-form-item" id="homeRecentRound${i}"><b>${r.total}</b><div class="small">${adminEscapeHtml(r.date||'')}</div>${r.title?`<div class="small">${adminEscapeHtml(r.title)}</div>`:''}<div class="small home-form-course">${adminEscapeHtml(r.course)}${r.combo?` · ${adminEscapeHtml(r.combo)}`:''}</div></div>`).join('')||'<p class="fg-empty">尚無最近回合。</p>'}</div></div></div>`;
@@ -3697,7 +3801,7 @@ function renderPlayerStats(){
 function renderSeasonLeaderboard(){  
   let activeSeason=db.seasons.find(s=>s.active===true || s.active==='true' || s.active==='TRUE');
   if(!activeSeason){
-    return '<div class="card"><h2>球季排行榜</h2><p class="small">目前沒有啟用中的球季.</p></div>';
+    return '<div class="card"><h2>球季排行榜</h2><p class="small">目前賽季尚未確認，請重新同步。</p></div>';
   }
 
   let seasonScores=db.scores.filter(s=>+s.season_id===+activeSeason.id);
@@ -3806,7 +3910,7 @@ function renderPlayerProfile(){
   const courseCount={};roundInfo.forEach(r=>courseCount[r.course]=(courseCount[r.course]||0)+1);const favorite=Object.entries(courseCount).sort((a,b)=>b[1]-a[1])[0]?.[0]||'-';
   let html=`<div class="card"><h2>球員資料</h2><label>選擇球員</label><select onchange="profilePlayer=this.value;renderSummary()">${names.map(n=>`<option ${n===player?'selected':''}>${adminEscapeHtml(n)}</option>`).join('')}</select>`;
   if(!player||!scores.length)return html+'<p class="small">尚無球員成績。</p></div>';
-  html+=`<div class="profile-hero"><div class="profile-name">${adminEscapeHtml(player)}</div><div class="small">${season?adminEscapeHtml(season.season_name)+' · ':''}生涯資料</div><div class="profile-kpis"><div class="profile-kpi"><b>${Object.keys(seasonR).length}</b><span>本季回合</span></div><div class="profile-kpi"><b>${roundInfo.length}</b><span>生涯回合</span></div><div class="profile-kpi"><b>${avg}</b><span>平均桿數</span></div><div class="profile-kpi"><b>${totals.length?Math.min(...totals):'-'}</b><span>最佳成績</span></div></div></div>`;
+  html+=`<div class="profile-hero"><div class="profile-name">${adminEscapeHtml(player)}</div><div class="small">${season?adminEscapeHtml(season.season_name)+' · ':''}生涯資料</div><div class="profile-kpis"><div class="profile-kpi"><b>${season?Object.keys(seasonR).length:'—'}</b><span>本季回合</span></div><div class="profile-kpi"><b>${roundInfo.length}</b><span>生涯回合</span></div><div class="profile-kpi"><b>${avg}</b><span>平均桿數</span></div><div class="profile-kpi"><b>${totals.length?Math.min(...totals):'-'}</b><span>最佳成績</span></div></div></div>`;
   html+=`<div class="profile-two"><div class="team"><h2>得分表現</h2><div class="profile-kpis"><div class="profile-kpi"><b>${bird}</b><span>博蒂</span></div><div class="profile-kpi"><b>${eagle}</b><span>老鷹</span></div><div class="profile-kpi"><b>${alb}</b><span>信天翁</span></div><div class="profile-kpi"><b>${ace}</b><span>一桿進洞</span></div></div></div><div class="team"><h2>生涯摘要</h2><div class="leader-row"><div>最差成績</div><div class="score">${totals.length?Math.max(...totals):'-'}</div></div><div class="leader-row"><div>最常打球場</div><div><b>${adminEscapeHtml(favorite)}</b></div></div><div class="leader-row"><div>總洞數</div><div class="score">${scores.length}</div></div></div></div>`;
   html+=`<div class="team"><h2>最近狀態</h2><div class="recent-form">${roundInfo.slice(0,5).map(r=>`<div class="recent-score"><b>${r.total}</b><div class="small">${adminEscapeHtml(r.date||'')}</div><div class="small">${adminEscapeHtml(r.title||r.course)}</div></div>`).join('')||'<p class="small">尚無最近回合。</p>'}</div></div></div>`;
   return html;
@@ -5350,20 +5454,21 @@ async function adminCancelEmptyDraft(id){
 }
 let seasonRolloverPending=false;
 async function adminStartNewSeason(){
-  if(seasonRolloverPending)return;
+  if(fortisUpdateReloading||seasonRolloverPending||roundActionPending)return;
   if(currentProfile?.role!=='admin')return alert('只有管理員可以開始新賽季。');
-  const activeSeason=db.seasons.find(s=>s.active===true);
-  if(!activeSeason)return alert('找不到目前賽季，請先重新同步。');
-  if(!confirm(`結束「${activeSeason.season_name}」並開始新賽季？歷史回合與逐洞成績會保留。`))return;
-
   seasonRolloverPending=true;
   try{
+    if(fortisDataLoad)await fortisDataLoad.promise;
+    const activeSeason=await requireVerifiedSeason();
+    if(!confirm(`結束「${activeSeason.season_name}」並開始新賽季？歷史回合與逐洞成績會保留。`))return;
     const seasonName=await sb('rpc/fortis_start_new_season',{
       method:'POST',
       body:JSON.stringify({p_expected_season_id:activeSeason.id})
     });
     try{
-      await loadAll();
+      if(fortisDataLoad)await fortisDataLoad.promise;
+      if(fortisSeasonLoad)await fortisSeasonLoad.promise;
+      if(!await loadAll())throw Error('賽季重新同步未確認');
       renderAdmin();
     }catch(error){
       console.error(error);
@@ -5429,7 +5534,7 @@ const savedTheme=localStorage.getItem('fortisTheme');
 if(savedTheme==='light') document.body.classList.add('light-theme');
 if(savedTheme==='contrast') document.body.classList.add('high-contrast');
 
-init();
+init().finally(()=>{fortisStartupPending=false;});
 
 let replayScores = [];
 let replayHoles = [];
@@ -5687,7 +5792,7 @@ function setCrossScore(h,i,value){
 }
 async function saveCrossRound(){
  if(round&&!requireFortisPlayerNames(round.players))return;
- if(roundActionPending||!round)return;
+ if(fortisUpdateReloading||roundActionPending||!round)return;
  roundActionPending=true;
  try{
   if(round.scores.some(row=>row.some(s=>!Number.isInteger(s)||s<1)))throw Error('請完成全部 18 洞；未完成回合已保留在本機。');
