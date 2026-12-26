@@ -628,6 +628,31 @@ th{color:var(--muted)}
 #setup .setup-settings details+details{border-top:1px solid var(--line)}
 #setup .setup-start{margin:12px 0 0}
 #setup .setup-start button{width:100%;min-height:48px}
+
+/* Optional globe and GPS course browser; scoped to setup. */
+#setup .fg-course-tools{display:flex;gap:8px;margin-top:12px}
+#setup .fg-course-tools>button{flex:1;width:auto;font-size:13px;padding:10px 6px;min-height:44px}
+#setup #fgGlobeToggle{border-color:#bc9a54;color:#dabb73}
+#setup #fgGlobePanel{margin:10px 0 4px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel)}
+#setup #fgGlobePanel[hidden]{display:none!important}
+#setup .fg-globe-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 12px 0}
+#setup .fg-globe-head strong{font-size:15px;color:var(--text)}
+#setup .fg-globe-head button{width:auto;min-height:36px;padding:6px 12px;font-size:12px}
+#setup .fg-globe-stage{position:relative;display:flex;justify-content:center;align-items:center;background:radial-gradient(ellipse at 50% 48%,#183746 0%,#0b1725 68%,#0a1320 100%);margin:10px;border-radius:12px;overflow:hidden}
+#setup #fgEarth{display:block;width:100%;max-width:420px;aspect-ratio:1;cursor:grab;touch-action:none;outline-offset:-4px}
+#setup #fgEarth:active{cursor:grabbing}
+#setup .fg-globe-hint{padding:0 12px;color:var(--muted);font-size:12px;text-align:center}
+#setup #fgCountries{display:flex;flex-wrap:wrap;gap:6px;padding:12px}
+#setup #fgCountries button{width:auto;min-height:38px;padding:6px 11px;border-radius:99px;font-size:12px;font-weight:600;background:var(--bg);border:1px solid var(--line);color:var(--text)}
+#setup #fgCountries button[aria-pressed=true]{border-color:#bc9a54;background:#bc9a5421;color:var(--text)}
+#setup .fg-globe-results{border-top:1px solid var(--line);padding:12px}
+#setup #fgGlobeStatus{font-size:13px;color:var(--muted);margin:0 0 8px;line-height:1.5}
+#setup #fgGlobeResults{display:grid;gap:6px;max-height:280px;overflow:auto;overscroll-behavior:contain}
+#setup #fgGlobeResults button{display:flex;text-align:left;align-items:center;justify-content:space-between;gap:8px;min-height:44px;border-radius:10px;background:var(--bg);border:1px solid var(--line);color:var(--text);font-size:13px;font-weight:600;padding:9px 11px}
+#setup #fgGlobeResults button span:last-child{color:var(--muted);font-size:11px;flex-shrink:0}
+#setup #fgGlobeResults button[aria-current=true]{border-color:#bc9a54}
+#setup .fg-globe-actions{display:flex;justify-content:center;gap:5px;margin:0 12px 8px}
+#setup .fg-globe-actions button{width:auto;min-width:44px;padding:4px 10px;min-height:36px;font-size:12px;font-weight:600;background:var(--bg);border:1px solid var(--line)}
 </style>
 <link rel="stylesheet" href="styles/fortis-design.css?v=2026.10.03.02">
 </head><body>
@@ -653,6 +678,23 @@ th{color:var(--muted)}
       
     </div>
     <div id="comboBox" class="hidden"><label id="comboLabel">組合</label><select id="combo"></select></div>
+
+    <div class="fg-course-tools">
+      <button type="button" class="btn2" id="fgGlobeToggle" aria-expanded="false" aria-controls="fgGlobePanel">🌐 全球球場</button>
+      <button type="button" class="btn2" id="fgGpsButton" aria-controls="fgGlobePanel">📍 GPS 附近球場</button>
+    </div>
+    <div id="fgGlobePanel" hidden>
+      <div class="fg-globe-head"><strong>全球球場探索</strong><button class="btn2" type="button" id="fgCloseGlobe">收合</button></div>
+      <div class="fg-globe-stage"><canvas id="fgEarth" width="640" height="640" tabindex="0" aria-label="全球球場示意地球，可拖曳或用方向鍵旋轉，選擇國家也可使用下方按鈕">請使用下方國家按鈕選擇球場。</canvas></div>
+      <p class="fg-globe-hint">拖曳旋轉 · 點擊金色標記或下方國家</p>
+      <div class="fg-globe-actions">
+        <button class="btn2" type="button" id="fgRotateLeft" aria-label="向左旋轉">←</button>
+        <button class="btn2" type="button" id="fgRotateRight" aria-label="向右旋轉">→</button>
+        <button class="btn2" type="button" id="fgRecenter">回到選取國家</button>
+      </div>
+      <div id="fgCountries" aria-label="有球場資料的國家"></div>
+      <div class="fg-globe-results"><p id="fgGlobeStatus" role="status" aria-live="polite"></p><div id="fgGlobeResults"></div></div>
+    </div>
     <details><summary>搜尋與篩選球場</summary><label>國家</label>
 <select id="country" onchange="updateCourseFilters()"></select>
 
@@ -672,7 +714,7 @@ th{color:var(--muted)}
 <label>搜尋球場</label>
 <input id="courseSearch" placeholder="輸入球場名稱..." oninput="setupCourseSelect()">
 
-<button class="btn2" style="margin-top:10px" onclick="detectNearbyCourse()">📍 偵測附近球場</button>
+<button class="btn2" style="margin-top:10px" onclick="window.FortisCourseGlobe?FortisCourseGlobe.openNearby():detectNearbyCourse()">📍 偵測附近球場</button>
 <div id="gpsCourseStatus" class="gps-status small">尚未使用 GPS 偵測。</div></details>
   </div>
   <div class="card setup-card setup-settings" id="setupGamesAndBattles">
@@ -777,7 +819,7 @@ function courseAdminName(c){
   if(!c) return '';
   return [c.display_name_zh,c.display_name_ja,c.display_name].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' / ')||c.course_name;
 }
-const APP_BUILD_VERSION='2026.12.26.01';
+const APP_BUILD_VERSION='2026.12.26.02';
 const errorMonitor=FortisErrorMonitor.create({version:APP_BUILD_VERSION,ready:()=>!!currentSession?.access_token,send:event=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);return sb('rpc/fortis_monitor_record',{method:'POST',body:JSON.stringify(event),signal:controller.signal}).finally(()=>clearTimeout(timer));}});
 let fortisUpdateReloading=false;
 let fortisStartupPending=true, fortisLoginLoads=0, fortisDataLoad=null, fortisSeasonLoad=null;
@@ -1970,6 +2012,7 @@ function setupCourseSelect(){
       new Option('找不到符合條件的球場','')
     );
   }
+  try{window.FortisCourseGlobe?.refresh();}catch(e){console.warn("Globe refresh skipped",e);}
 }
 
   renderRecentCourses();
@@ -6071,6 +6114,318 @@ async function refreshTournament(){
   finally{tournamentReadBusy=false;}
 }
 setInterval(()=>{if(document.visibilityState==='visible')refreshTournament();},10000);
+
+</script>
+<script>
+
+/* Fortis course globe. Reads the current course database only; never writes GPS or round data. */
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const panel=$('fgGlobePanel'),canvas=$('fgEarth'),countrySelect=$('country'),courseSelect=$('course');
+if(!panel||!canvas||!countrySelect||!courseSelect)return;
+const ctx=canvas.getContext('2d'),deg=Math.PI/180;
+const known=[
+[['taiwan','tw','台灣','臺灣'],'台灣',121,24],
+[['china','cn','prc','中國','中国','mainland china'],'中國',104,35],
+[['japan','jp','日本'],'日本',138,37],
+[['vietnam','vn','viet nam','越南'],'越南',106,16],
+[['thailand','th','泰國'],'泰國',101,15],
+[['singapore','sg','新加坡'],'新加坡',103.82,1.35],
+[['malaysia','my','馬來西亞'],'馬來西亞',102,4.4],
+[['south korea','korea','kr','republic of korea','韓國'],'韓國',128,36],
+[['philippines','ph','菲律賓'],'菲律賓',122,12],
+[['indonesia','id','印尼'],'印尼',118,-4],
+[['hong kong','hk','香港'],'香港',114.16,22.3],
+[['macau','macao','mo','澳門'],'澳門',113.55,22.2],
+[['united states','united states of america','usa','us','美國'],'美國',-99,39],
+[['canada','ca','加拿大'],'加拿大',-106,58],
+[['australia','au','澳洲','澳大利亞'],'澳洲',134,-25],
+[['new zealand','nz','紐西蘭'],'紐西蘭',172,-42],
+[['united kingdom','uk','gb','england','scotland','英國'],'英國',-3,55],
+[['france','fr','法國'],'法國',2,46],
+[['germany','de','德國'],'德國',10,51],
+[['spain','es','西班牙'],'西班牙',-4,40],
+[['italy','it','義大利'],'義大利',12,42],
+[['portugal','pt','葡萄牙'],'葡萄牙',-8,39],
+[['ireland','ie','愛爾蘭'],'愛爾蘭',-8,53],
+[['india','in','印度'],'印度',79,22],
+[['united arab emirates','uae','ae'],'阿聯酋',54,24],
+[['south africa','za','南非'],'南非',25,-29],
+[['mexico','mx','墨西哥'],'墨西哥',-102,23],
+[['cambodia','kh','柬埔寨'],'柬埔寨',105,12],
+[['laos','la','寮國'],'寮國',103,19],
+[['myanmar','burma','mm','緬甸'],'緬甸',96,21]];
+const lookup=new Map(known.flatMap(([keys,label,lon,lat])=>keys.map(k=>[k,{label,lon,lat}])));
+const countryOf=c=>String(c.country||'Taiwan');
+const rows=()=>Array.isArray(db.courses)?db.courses:[];
+const comboRows=()=>Array.isArray(db.course_combos)?db.course_combos:[];
+const normalizeCountry=s=>String(s).trim().toLowerCase();
+const coord=c=>{
+  const a=c.latitude??c.lat??c.gps_latitude,b=c.longitude??c.lng??c.gps_longitude;
+  if(a==null||b==null||String(a).trim()===''||String(b).trim()==='')return null;
+  const lat=Number(a),lon=Number(b);
+  return Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180&&!(lat===0&&lon===0)?{lat,lon}:null;
+};
+const norm=v=>((v+180)%360+360)%360-180;
+const latClamp=v=>Math.max(-85,Math.min(85,v));
+let lon=121,lat=24,mode='country',focusedCountry='',gpsPoint=null,nearby=[],markers=[],drag=null,raf=0,gpsRequest=0,ready=false;
+let model=[],texture=null,screen=null,globeImage=null,surface=null,surfaceCtx=null;
+function countries(){
+  return [...countrySelect.options].filter(o=>o.value).map(o=>{
+    const k=o.value,meta=lookup.get(normalizeCountry(k)),locations=rows().filter(c=>countryOf(c)===k).map(coord).filter(Boolean);
+    // Known country anchors are stable; unknown countries use one actual registered course location.
+    const point=meta||locations[0]||null;
+    return {key:k,label:meta?.label||o.text,lon:point?.lon,lat:point?.lat};
+  });
+}
+function textButton(parent,label,action,suffix='',selected=false){
+  const button=document.createElement('button');button.type='button';
+  if(suffix){
+    const a=document.createElement('span'),b=document.createElement('span');a.textContent=label;b.textContent=suffix;button.append(a,b);
+  }else button.textContent=label;
+  if(selected)button.setAttribute('aria-current','true');
+  button.addEventListener('click',action);parent.append(button);return button;
+}
+function setStatus(s){$('fgGlobeStatus').textContent=s;}
+function setLegacy(s){const node=$('gpsCourseStatus');if(node)node.textContent=s;}
+function clearResults(){$('fgGlobeResults').replaceChildren();}
+function center(p){if(Number.isFinite(p?.lon)&&Number.isFinite(p?.lat)){lon=norm(p.lon);lat=latClamp(p.lat);schedule();}}
+function refreshCountries(){
+  model=countries();
+  const chips=$('fgCountries');chips.replaceChildren();
+  for(const p of model){
+    const b=textButton(chips,p.label,()=>selectCountry(p.key,true));
+    b.setAttribute('aria-pressed',String(p.key===focusedCountry));
+  }
+}
+function currentAnchor(){
+  return model.find(p=>p.key===focusedCountry)||model.find(p=>normalizeCountry(p.key)==='taiwan')||model.find(p=>Number.isFinite(p.lon));
+}
+function setCountryFilter(key){
+  if(![...countrySelect.options].some(o=>o.value===key))return false;
+  countrySelect.value=key;$('courseRegion').value='';$('coursePrefecture').value='';$('courseSearch').value='';
+  updateCourseFilters();
+  return true;
+}
+function choosePlayable(key,value){
+  // Keep original course/combo logic as the single source of truth.
+  if(countrySelect.value!==key||$('courseRegion').value||$('coursePrefecture').value||$('courseSearch').value){
+    if(!setCountryFilter(key))return false;
+  }
+  if(![...courseSelect.options].some(o=>o.value===value&&o.value))return false;
+  courseSelect.value=value;courseSelect.dispatchEvent(new Event('change',{bubbles:true}));
+  close();
+  return true;
+}
+function renderCountry(){
+  clearResults();
+  if(!model.length){setStatus('球場資料尚未載入，請稍後再試。');return;}
+  if(!focusedCountry){setStatus('點選國家以查看已登錄的球場。');return;}
+  if(countrySelect.value!==focusedCountry){setStatus('點選國家以載入球場。');return;}
+  const opts=[...courseSelect.options].filter(o=>o.value);
+  const p=model.find(x=>x.key===focusedCountry);
+  setStatus((p?.label||focusedCountry)+' · '+opts.length+' 個可選球場');
+  for(const opt of opts)textButton($('fgGlobeResults'),opt.text,()=>{
+    if(!choosePlayable(focusedCountry,opt.value))setStatus('球場資料已更新，請重新選擇。');
+  },opt.value===courseSelect.value?'目前選擇':'選擇 ›',opt.value===courseSelect.value);
+}
+function selectCountry(key,recenter){
+  mode='country';++gpsRequest;gpsPoint=null;nearby=[];
+  if(!setCountryFilter(key)){setStatus('此國家尚無球場資料。');return;}
+  focusedCountry=key;refreshCountries();
+  if(recenter)center(currentAnchor());
+  renderCountry();schedule();
+}
+function open(){
+  panel.hidden=false;$('fgGlobeToggle').setAttribute('aria-expanded','true');
+  refreshCountries();
+  if(!ready){ready=true;focusedCountry=countrySelect.value;refreshCountries();center(currentAnchor());}
+  if(mode==='country'){
+    if(focusedCountry!==countrySelect.value){focusedCountry=countrySelect.value;refreshCountries();center(currentAnchor());}
+    renderCountry();
+  }
+  schedule();
+}
+function close(){
+  panel.hidden=true;$('fgGlobeToggle').setAttribute('aria-expanded','false');
+  ++gpsRequest; // Closing the optional panel cancels any in-flight location result.
+  if(mode==='pending'){mode='country';gpsPoint=null;}
+}
+function refresh(){
+  if(panel.hidden)return;
+  refreshCountries();
+  if(mode==='country'){
+    if(countrySelect.value!==focusedCountry){focusedCountry=countrySelect.value;refreshCountries();center(currentAnchor());}
+    renderCountry();
+  }
+  schedule();
+}
+function playableClub(c){
+  const code=String(c.course_name||'');
+  if(!code)return null;
+  const active=comboRows().filter(x=>x.active!==false);
+  const parent=active.find(x=>c.course_group===x.parent_course_code||code===x.parent_course_code||code.startsWith(String(x.parent_course_code||'')+'-'));
+  if(parent&&parent.parent_course_code)return {value:String(parent.parent_course_code),label:parent.parent_course_name||String(parent.parent_course_code)};
+  for(const [prefix,label] of [['TSN','新山'],['TM','天馬'],['KCC','北九州カントリー倶楽部']]){
+    if(code.startsWith(prefix+'-'))return {value:prefix,label};
+  }
+  if(c.course_group)return null; // No playable combo in existing selector.
+  return {value:code,label:courseLocalizedName(c)||code};
+}
+function rank(lat0,lon0){
+  const best=new Map();
+  for(const c of rows()){
+    const p=coord(c),club=playableClub(c);if(!p||!club)continue;
+    const key=countryOf(c),id=key+'\u001f'+club.value;
+    const d=distanceKm(lat0,lon0,p.lat,p.lon);
+    if(!Number.isFinite(d))continue;
+    if(!best.has(id)||d<best.get(id).d)best.set(id,{key,value:club.value,label:club.label,d,...p});
+  }
+  return [...best.values()].sort((a,b)=>a.d-b.d);
+}
+function renderNearby(){
+  clearResults();
+  if(!nearby.length){setStatus('目前沒有已儲存 GPS 座標的可選球場。請仍可使用國家及球場搜尋。');return;}
+  const closeEnough=nearby.filter(x=>x.d<=25);
+  const shown=(closeEnough.length?closeEnough:nearby).slice(0,8);
+  const note=closeEnough.length?'25 公里內的最近球場':'25 公里內無已登錄球場；以下為最近的已登錄球場';
+  setStatus(note+'（直線距離）');setLegacy(note);
+  for(const row of shown)textButton($('fgGlobeResults'),row.label,()=>{
+    if(!choosePlayable(row.key,row.value)){
+      setStatus('找不到這個球場的可選組合，請改用一般搜尋。');
+    }
+  },row.d.toFixed(1)+' km');
+}
+function nearbyGPS(){
+  open();mode='pending';const token=++gpsRequest;
+  clearResults();gpsPoint=null;nearby=[];schedule();
+  if(!navigator.geolocation){mode='gps';setStatus('此裝置不支援 GPS，請用國家或球場搜尋。');setLegacy('此裝置不支援 GPS。');return;}
+  if(!rows().some(c=>coord(c)&&playableClub(c))){mode='gps';setStatus('目前沒有已儲存 GPS 座標的可選球場。請用國家或球場搜尋。');return;}
+  setStatus('正在取得位置並尋找附近球場…');setLegacy('正在取得位置…');
+  navigator.geolocation.getCurrentPosition(pos=>{
+    if(token!==gpsRequest||panel.hidden)return;
+    const y=pos.coords.latitude,x=pos.coords.longitude;
+    if(!Number.isFinite(y)||!Number.isFinite(x)){mode='gps';setStatus('無法取得有效座標，請改用手動搜尋。');return;}
+    gpsPoint={lat:y,lon:x};nearby=rank(y,x);mode='gps';center(gpsPoint);renderNearby();schedule();
+  },err=>{
+    if(token!==gpsRequest||panel.hidden)return;
+    mode='gps';const message=err.code===1?'定位權限未開啟，請允許定位或改用球場搜尋。':err.code===3?'定位逾時，請重試或改用球場搜尋。':'無法取得位置，請重試或改用球場搜尋。';
+    setStatus(message);setLegacy(message);
+  },{enableHighAccuracy:true,timeout:12000,maximumAge:300000});
+}
+// Schematic coastline texture; country markers are anchored to actual coordinates.
+// All assets are generated locally; there is no external map or location request.
+const land=[
+[[-168,69],[-155,71],[-140,70],[-132,59],[-126,54],[-125,47],[-124,40],[-117,32],[-110,24],[-105,21],[-97,16],[-92,15],[-87,15],[-83,10],[-79,8],[-77,9],[-79,19],[-87,22],[-90,29],[-85,30],[-81,25],[-79,33],[-75,37],[-70,42],[-65,45],[-60,48],[-57,54],[-62,58],[-71,59],[-77,63],[-84,70],[-104,74],[-120,71],[-141,71],[-158,72]],
+[[-82,12],[-72,12],[-64,10],[-52,5],[-49,-2],[-35,-6],[-37,-15],[-43,-23],[-51,-29],[-55,-35],[-63,-42],[-67,-55],[-73,-50],[-75,-38],[-71,-29],[-76,-15],[-80,-4],[-81,4]],
+[[-73,60],[-49,60],[-30,68],[-22,76],[-29,83],[-49,83],[-62,80],[-71,73]],
+[[-10,36],[-9,44],[-5,48],[1,52],[8,54],[10,58],[5,62],[14,69],[26,71],[32,70],[40,65],[48,67],[60,70],[68,74],[87,75],[100,77],[125,73],[145,73],[160,69],[178,65],[180,59],[166,53],[154,57],[145,48],[140,48],[130,44],[121,39],[122,31],[120,24],[112,20],[107,16],[105,9],[99,11],[98,21],[94,20],[88,22],[84,18],[80,8],[77,9],[73,19],[69,23],[61,25],[56,27],[50,29],[48,35],[41,41],[36,42],[30,40],[26,38],[20,40],[15,44],[12,38],[9,43],[4,43],[0,37]],
+[[-17,35],[-5,36],[11,37],[24,33],[32,31],[35,22],[42,12],[51,11],[48,3],[42,-11],[35,-24],[28,-34],[18,-35],[13,-28],[9,-17],[9,-5],[1,5],[-9,5],[-16,13],[-17,23]],
+[[34,30],[49,29],[56,24],[51,15],[43,12],[40,17],[36,24]],
+[[-8,50],[-4,58],[-1,59],[1,52],[-2,50]],[[-10,51],[-10,55],[-6,55],[-6,51]],[[-24,64],[-15,66],[-14,64],[-21,63]],
+[[130,31],[133,34],[136,35],[141,41],[143,44],[145,44],[142,39],[140,35],[135,33],[132,31]],
+[[119,22],[120,25],[122,25],[121,22]],
+[[95,5],[102,3],[105,-5],[103,-6],[98,-2]],[[105,-6],[115,-7],[115,-9],[106,-9]],[[109,1],[117,7],[119,3],[116,-4],[111,-4]],[[120,18],[123,18],[124,11],[126,7],[123,6],[120,11]],[[131,-2],[142,-3],[150,-7],[143,-10],[133,-7]],
+[[112,-22],[114,-15],[124,-13],[132,-12],[137,-17],[142,-11],[145,-16],[153,-27],[151,-34],[146,-39],[139,-38],[135,-33],[128,-32],[122,-34],[115,-35],[113,-28]],
+[[144,-41],[148,-42],[147,-44],[145,-44]],[[166,-35],[174,-35],[178,-38],[177,-41],[173,-41]],[[167,-41],[173,-41],[171,-46],[166,-47]],
+[[47,-13],[50,-15],[49,-23],[44,-26],[43,-20]],[[80,10],[82,6],[80,6]],
+[[-180,-67],[-145,-73],[-100,-72],[-75,-65],[-65,-73],[-20,-71],[20,-70],[60,-68],[100,-66],[145,-70],[180,-67],[180,-90],[-180,-90]]
+];
+function buildTexture(){
+  const t=document.createElement('canvas');t.width=720;t.height=360;const a=t.getContext('2d');
+  a.fillStyle='#214b62';a.fillRect(0,0,720,360);
+  for(const poly of land){
+    a.beginPath();poly.forEach(([x,y],i)=>{const xx=(x+180)*2,yy=(90-y)*2;i?a.lineTo(xx,yy):a.moveTo(xx,yy);});a.closePath();
+    a.fillStyle='#647f65';a.fill();a.strokeStyle='#a0ab85';a.lineWidth=.65;a.stroke();
+  }
+  a.lineWidth=.6;a.strokeStyle='#c8e4db25';a.beginPath();
+  for(let x=0;x<720;x+=30){a.moveTo(x,0);a.lineTo(x,360);}
+  for(let y=0;y<360;y+=30){a.moveTo(0,y);a.lineTo(720,y);}
+  a.stroke();texture=a.getImageData(0,0,720,360).data;
+  const n=300,R=n/2-1;
+  surface=document.createElement('canvas');surface.width=n;surface.height=n;surfaceCtx=surface.getContext('2d');globeImage=surfaceCtx.createImageData(n,n);
+  screen=[];
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const sx=(x+.5-n/2)/R,sy=(n/2-y-.5)/R,r2=sx*sx+sy*sy;if(r2>1)continue;
+    const z=Math.sqrt(1-r2),shade=.57+.43*Math.max(0,Math.min(1,(-.32*sx+.42*sy+.85*z)));
+    screen.push([4*(y*n+x),sx,sy,z,shade]);
+  }
+}
+function project(x,y){
+  const a=(x-lon)*deg,b=y*deg,t=lat*deg;
+  return {x:320+278*Math.cos(b)*Math.sin(a),y:320-278*(Math.cos(t)*Math.sin(b)-Math.sin(t)*Math.cos(b)*Math.cos(a)),z:Math.sin(t)*Math.sin(b)+Math.cos(t)*Math.cos(b)*Math.cos(a)};
+}
+function draw(){
+  raf=0;if(panel.hidden||!ctx)return;
+  if(!texture)buildTexture();
+  const a=lat*deg,c=Math.cos(a),s=Math.sin(a),l=lon*deg,px=globeImage.data;
+  for(const [i,x,y,z,shade] of screen){
+    const yy=Math.asin(Math.max(-1,Math.min(1,y*c+z*s)));
+    const xx=Math.atan2(x,z*c-y*s)+l;
+    const u=((Math.floor((xx/Math.PI+1)*360)%720)+720)%720,v=Math.max(0,Math.min(359,Math.floor((.5-yy/Math.PI)*360)));
+    const j=(v*720+u)*4;
+    px[i]=texture[j]*shade;px[i+1]=texture[j+1]*shade;px[i+2]=texture[j+2]*shade;px[i+3]=255;
+  }
+  surfaceCtx.putImageData(globeImage,0,0);
+  ctx.clearRect(0,0,640,640);
+  ctx.save();ctx.shadowColor='#66c5f440';ctx.shadowBlur=25;ctx.fillStyle='#061827';ctx.beginPath();ctx.arc(320,320,279,0,Math.PI*2);ctx.fill();ctx.restore();
+  ctx.drawImage(surface,41,41,558,558);
+  ctx.strokeStyle='#91b3c17a';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(320,320,279,0,Math.PI*2);ctx.stroke();
+  markers=model.filter(p=>Number.isFinite(p.lon)&&Number.isFinite(p.lat)).map(p=>({...p,...project(p.lon,p.lat)})).filter(p=>p.z>.035);
+  markers.sort((a,b)=>Number(a.key===focusedCountry)-Number(b.key===focusedCountry));
+  for(const p of markers){
+    const selected=p.key===focusedCountry;ctx.fillStyle=selected?'#fbe8a950':'#d1aa5738';ctx.beginPath();ctx.arc(p.x,p.y,selected?15:11,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=selected?'#ffdf88':'#d9b86a';ctx.strokeStyle='#13212b';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(p.x,p.y,selected?6.5:5,0,Math.PI*2);ctx.fill();ctx.stroke();
+  }
+  ctx.font='bold 17px system-ui, sans-serif';ctx.textBaseline='middle';
+  const labels=[];
+  for(const p of [...markers].reverse()){
+    const w=ctx.measureText(p.label).width+8,x=p.x>490?p.x-w-14:p.x+11,y=p.y-12;
+    if(x<10||x+w>630||y<15||y>625||labels.some(b=>x<b.x+b.w&&x+w>b.x&&Math.abs(y-b.y)<21))continue;
+    labels.push({x,y,w});ctx.fillStyle='#081625cf';ctx.fillRect(x-3,y-10,w,20);ctx.fillStyle=p.key===focusedCountry?'#ffdf88':'#e8e1cb';ctx.fillText(p.label,x,y);
+  }
+  if(gpsPoint){
+    const p=project(gpsPoint.lon,gpsPoint.lat);if(p.z>0){
+      ctx.fillStyle='#45cfff55';ctx.beginPath();ctx.arc(p.x,p.y,18,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#53c9ff';ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,7,0,Math.PI*2);ctx.fill();ctx.stroke();
+    }
+  }
+}
+function schedule(){if(!raf&&!panel.hidden&&ctx)raf=requestAnimationFrame(draw);}
+function rotate(x,y=0){lon=norm(lon+x);lat=latClamp(lat+y);schedule();}
+canvas.addEventListener('pointerdown',e=>{
+  if(e.button!==0&&e.pointerType==='mouse')return;
+  if(drag)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0};canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);drag.x=e.clientX;drag.y=e.clientY;
+  rotate(-dx*.55,dy*.55);
+});
+canvas.addEventListener('pointerup',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const click=drag.moved<7;drag=null;
+  if(!click)return;const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*640/r.width,y=(e.clientY-r.top)*640/r.height;
+  const p=[...markers].map(p=>({p,d:Math.hypot(p.x-x,p.y-y)})).sort((a,b)=>a.d-b.d)[0];
+  if(p&&p.d<26)selectCountry(p.p.key,true);
+});
+canvas.addEventListener('pointercancel',()=>{drag=null;});canvas.addEventListener('lostpointercapture',()=>{drag=null;});
+canvas.addEventListener('keydown',e=>{
+  const delta={ArrowLeft:[-15,0],ArrowRight:[15,0],ArrowUp:[0,12],ArrowDown:[0,-12]}[e.key];if(delta){e.preventDefault();rotate(...delta);}
+});
+$('fgGlobeToggle').addEventListener('click',()=>{
+  if(!panel.hidden){close();return;}
+  mode='country';++gpsRequest;gpsPoint=null;nearby=[];
+  focusedCountry=countrySelect.value;open();center(currentAnchor());
+});
+$('fgCloseGlobe').addEventListener('click',close);
+$('fgGpsButton').addEventListener('click',nearbyGPS);
+$('fgRotateLeft').addEventListener('click',()=>rotate(-25));
+$('fgRotateRight').addEventListener('click',()=>rotate(25));
+$('fgRecenter').addEventListener('click',()=>center(mode==='gps'&&gpsPoint?gpsPoint:currentAnchor()));
+countrySelect.addEventListener('change',()=>{if(panel.hidden)return;mode='country';++gpsRequest;gpsPoint=null;refresh();});
+window.FortisCourseGlobe={refresh,openNearby:nearbyGPS};
+})();
 
 </script></body></html>
 
