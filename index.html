@@ -739,6 +739,17 @@ body:has(> .wrap > #summary:not(.hidden)) > .nav{
 }
 #summaryExtra>.card{min-width:0}
 #summaryContent .fg-summary-more{min-width:0}
+
+/* Registered-player portraits; keep photo controls unobtrusive on mobile. */
+.fg-card-monogram{position:relative;overflow:hidden}
+.fg-card-monogram .fg-player-swing{font-size:42px;line-height:1;filter:grayscale(1) sepia(.75) saturate(1.65);display:block}
+.fg-card-monogram .fg-player-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:inherit}
+.fg-player-photo[hidden],.fg-player-swing[hidden],.fg-photo-tools [hidden]{display:none!important}
+.fg-photo-tools{display:flex;flex-wrap:wrap;column-gap:8px;row-gap:4px;align-items:center;margin-top:7px}
+#summaryContent .fg-photo-tools button{width:auto;min-height:32px;padding:5px 9px;border:1px solid #806f4c;background:#203029;color:#ead8ae;border-radius:7px;font-size:11px;line-height:1.25}
+#summaryContent .fg-photo-tools button:disabled{opacity:.5;cursor:wait}
+.fg-photo-status{font-size:11px;color:#e6d3ae;flex-basis:100%;overflow-wrap:anywhere}
+@media(max-width:480px){.fg-card-monogram .fg-player-swing{font-size:34px}}
 </style>
 <link rel="stylesheet" href="styles/fortis-design.css?v=2026.10.03.02">
 </head><body>
@@ -3561,7 +3572,7 @@ function renderHeadToHead(){
     }
   });
 
-  let html='<div class="card"><h2>對戰記錄</h2>';
+  let html='<div class="card"><h2>對戰紀錄</h2>';
   html+='<div class="scroll"><table><tr><th>對戰組合</th><th>戰績</th><th>洞數差</th><th>目前讓桿</th></tr>';
 
   Object.values(records)
@@ -3803,6 +3814,107 @@ function summaryCardLastRound(groups,metadata){
   const course=courseNameZh(rec?.course_name||rows[0]?.course_label||'');
   return `<div class="fg-card-last"><div class="fg-card-section-label">最近一場</div><div class="fg-card-last-main"><div><div class="fg-card-last-name">${adminEscapeHtml(rec?.round_name||course)}</div><div class="fg-card-last-meta">${adminEscapeHtml(date)} · ${adminEscapeHtml(course)}${rec?.course_combo?' · '+adminEscapeHtml(rec.course_combo):''}</div></div><div class="fg-card-last-total">${score}<small>桿</small></div></div><div class="fg-card-last-stats"><span>${rows.length} 洞 · ${diffText}</span><span>博蒂 ${result.birdies}</span><span>老鷹 ${result.eagles}</span><span>信天翁 ${result.albatross}</span><span>一桿進洞 ${result.hio}</span></div>${missing?'<p class="fg-card-note">部分歷史日期未能確認，暫按儲存順序顯示。 <button type="button" class="btn2" onclick="invalidateSummaryRoundMetadata();renderSummary()">重試</button></p>':''}</div>`;
 }
+
+const summaryPhotoOperations=new Set();
+function summaryPhotoPlayer(name){
+  const matches=db.players.filter(p=>p.name===name&&/^[1-9][0-9]*$/.test(String(p.id)));
+  return matches.length===1?matches[0]:null;
+}
+function summaryPhotoPath(player){return 'players/'+String(player.id)+'.jpg';}
+function summaryCanEditPhoto(player){
+  return !!(player&&currentUser?.id&&currentProfile?.role==='admin'&&currentProfile.active!==false);
+}
+function summaryPhotoContext(player,owner,avatar){
+  return currentUser?.id===owner&&summaryPlayer===player.name&&avatar?.isConnected&&currentPage==='summary';
+}
+function summaryPhotoDataUrl(blob){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('無法讀取照片'));reader.readAsDataURL(blob);
+  });
+}
+function summaryPhotoTools(player){
+  if(!summaryCanEditPhoto(player))return '';
+  const busy=summaryPhotoOperations.has(String(player.id));
+  return `<div class="fg-photo-tools"><input id="fgPlayerPhotoInput" type="file" accept="image/*" hidden onchange="uploadSummaryPlayerPhoto(this.files?.[0])"><button id="fgPlayerPhotoUpload" type="button" ${busy?'disabled':''} onclick="document.getElementById('fgPlayerPhotoInput').click()">上傳照片</button><button id="fgPlayerPhotoRemove" type="button" hidden ${busy?'disabled':''} onclick="removeSummaryPlayerPhoto()">移除照片</button><span id="fgPlayerPhotoStatus" class="fg-photo-status" role="status" aria-live="polite">${busy?'處理中…':''}</span></div>`;
+}
+async function mountSummaryPlayerPhoto(player){
+  const avatar=document.getElementById('fgSummaryPhoto'),owner=currentUser?.id;
+  if(!avatar||!player||!owner||!authClient||currentPage!=='summary'||currentProfile?.active===false)return;
+  try{
+    const {data,error}=await authClient.storage.from('player-photos').download(summaryPhotoPath(player));
+    if(error||!data)return; // Missing portraits use the golfer icon.
+    const url=await summaryPhotoDataUrl(data);
+    if(!summaryPhotoContext(player,owner,avatar))return;
+    const img=avatar.querySelector('img'),placeholder=avatar.querySelector('.fg-player-swing');
+    img.onload=()=>{
+      if(!summaryPhotoContext(player,owner,avatar))return;
+      img.hidden=false;placeholder.hidden=true;
+      const upload=document.getElementById('fgPlayerPhotoUpload'),remove=document.getElementById('fgPlayerPhotoRemove');
+      if(upload)upload.textContent='更換照片';
+      if(remove)remove.hidden=false;
+    };
+    img.onerror=()=>{img.hidden=true;placeholder.hidden=false;};
+    img.src=url;
+  }catch(e){console.warn('Player photo unavailable:',e?.message||e);}
+}
+async function summaryPhotoJpeg(file){
+  if(!file||file.size<=0||file.size>25*1024*1024)throw Error('請選擇 25 MB 以下的照片。');
+  if(file.type&&!/^image\//i.test(file.type))throw Error('請選擇圖片檔。');
+  const url=URL.createObjectURL(file);
+  try{
+    const img=new Image();
+    await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('無法開啟圖片，請改用 JPG、PNG 或 WebP。'));img.src=url;});
+    if(!img.naturalWidth||!img.naturalHeight)throw Error('圖片無效。');
+    const scale=Math.min(1,768/Math.max(img.naturalWidth,img.naturalHeight));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    const ctx=canvas.getContext('2d');if(!ctx)throw Error('無法處理照片。');
+    ctx.fillStyle='#182829';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob&&blob.size<=2097152?resolve(blob):reject(new Error('無法轉換圖片。')),'image/jpeg',0.88));
+  }finally{URL.revokeObjectURL(url);}
+}
+async function runSummaryPhotoOperation(player,action){
+  if(!summaryCanEditPhoto(player)||!authClient)return;
+  const id=String(player.id),owner=currentUser.id;
+  if(summaryPhotoOperations.has(id))return;
+  summaryPhotoOperations.add(id);
+  const same=()=>currentUser?.id===owner&&summaryPlayer===player.name&&currentPage==='summary';
+  if(same()){
+    const upload=document.getElementById('fgPlayerPhotoUpload'),remove=document.getElementById('fgPlayerPhotoRemove'),status=document.getElementById('fgPlayerPhotoStatus');
+    if(upload)upload.disabled=true;if(remove)remove.disabled=true;if(status)status.textContent='處理中…';
+  }
+  try{
+    await action(owner);
+    if(currentUser?.id===owner&&same()){summaryPhotoOperations.delete(id);renderSummary();}
+  }catch(e){
+    if(same())alert('照片操作失敗：'+(e?.message||'請稍後再試'));
+  }finally{
+    summaryPhotoOperations.delete(id);
+    if(same()){
+      const upload=document.getElementById('fgPlayerPhotoUpload'),remove=document.getElementById('fgPlayerPhotoRemove'),status=document.getElementById('fgPlayerPhotoStatus'),input=document.getElementById('fgPlayerPhotoInput');
+      if(upload)upload.disabled=false;if(remove)remove.disabled=false;if(status)status.textContent='';if(input)input.value='';
+    }
+  }
+}
+async function uploadSummaryPlayerPhoto(file){
+  const player=summaryPhotoPlayer(summaryPlayer);
+  if(!file||!summaryCanEditPhoto(player))return;
+  await runSummaryPhotoOperation(player,async owner=>{
+    const blob=await summaryPhotoJpeg(file);
+    if(currentUser?.id!==owner||!summaryCanEditPhoto(player))throw Error('登入已變更，請重新操作。');
+    const {error}=await authClient.storage.from('player-photos').upload(summaryPhotoPath(player),blob,{contentType:'image/jpeg',cacheControl:'0',upsert:true});
+    if(error)throw error;
+  });
+}
+async function removeSummaryPlayerPhoto(){
+  const player=summaryPhotoPlayer(summaryPlayer);
+  if(!summaryCanEditPhoto(player)||!confirm('移除 '+player.name+' 的球員照片？'))return;
+  await runSummaryPhotoOperation(player,async owner=>{
+    if(currentUser?.id!==owner)throw Error('登入已變更，請重新操作。');
+    const {error}=await authClient.storage.from('player-photos').remove([summaryPhotoPath(player)]);
+    if(error)throw error;
+  });
+}
 function renderSummary(){
   const box=document.getElementById('summaryContent');
   if(!box)return;
@@ -3820,17 +3932,17 @@ function renderSummary(){
   const current=season?summaryCardTotals(groups.map(g=>({id:g.id,rows:g.rows.filter(r=>String(r.season_id)===String(season.id))}))):null;
   const career=summaryCardTotals(groups);
   const recordRow=(label,s)=>`<tr><td>${adminEscapeHtml(label)}</td>${(s?[s.rounds,s.avg,s.best,s.birdies,s.eagles,s.albatross,s.hio]:Array(7).fill('—')).map(x=>'<td>'+x+'</td>').join('')}</tr>`;
-  const initials=Array.from(summaryPlayer.trim()).slice(0,2).join('').toUpperCase();
-  box.innerHTML=selector+`<article class="fg-player-card"><div class="fg-card-hero"><div class="fg-card-monogram" aria-hidden="true">${adminEscapeHtml(initials)}</div><div class="fg-card-hero-info"><div class="fg-card-brand">FORTIS GOLF</div><div class="fg-card-name">${adminEscapeHtml(summaryPlayer)}</div><div class="fg-card-season">${season?adminEscapeHtml(season.season_name||'本季'):'賽季尚未確認'}</div></div><img class="fg-card-crest" src="/icon-192.png" alt="Fortis Golf"></div><div class="fg-card-body">${summaryCardLastRound(groups,metadata)}<div class="fg-card-record"><div class="fg-card-section-label">球員戰績</div><div class="fg-card-record-scroll"><table aria-label="本季及生涯戰績"><thead><tr><th>期間</th><th>場次</th><th>均桿</th><th>最佳</th><th>鳥</th><th>鷹</th><th>信天翁</th><th>一桿進洞</th></tr></thead><tbody>${recordRow('本季',current)}${recordRow('生涯',career)}</tbody></table></div></div><p class="fg-card-note">戰績以已儲存的完整 18 洞回合計算；鳥、鷹、信天翁及一桿進洞為累計次數。</p></div></article><details class="card fg-summary-more" ontoggle="if(this.open)renderSummaryDetails()"><summary>更多統計與排行榜</summary><div id="summaryExtra"></div></details>`;
-  if(currentPage==='summary'&&groups.some(g=>!metadata.has(g.id)))loadSummaryRoundMetadata();
+  const photoPlayer=summaryPhotoPlayer(summaryPlayer);
+  box.innerHTML=selector+`<article class="fg-player-card"><div class="fg-card-hero"><div class="fg-card-monogram" id="fgSummaryPhoto"><span class="fg-player-swing" aria-label="揮桿球員">🏌️</span><img class="fg-player-photo" alt="${adminEscapeHtml(summaryPlayer)} 的照片" hidden></div><div class="fg-card-hero-info"><div class="fg-card-brand">FORTIS GOLF</div><div class="fg-card-name">${adminEscapeHtml(summaryPlayer)}</div><div class="fg-card-season">${season?adminEscapeHtml(season.season_name||'本季'):'賽季尚未確認'}</div>${summaryPhotoTools(photoPlayer)}</div><img class="fg-card-crest" src="/icon-192.png" alt="Fortis Golf"></div><div class="fg-card-body">${summaryCardLastRound(groups,metadata)}<div class="fg-card-record"><div class="fg-card-section-label">球員戰績</div><div class="fg-card-record-scroll"><table aria-label="本季及生涯戰績"><thead><tr><th>期間</th><th>場次</th><th>均桿</th><th>最佳</th><th>鳥</th><th>鷹</th><th>信天翁</th><th>一桿進洞</th></tr></thead><tbody>${recordRow('本季',current)}${recordRow('生涯',career)}</tbody></table></div></div><p class="fg-card-note">戰績以已儲存的完整 18 洞回合計算；鳥、鷹、信天翁及一桿進洞為累計次數。</p></div></article><details class="card fg-summary-more" ontoggle="if(this.open)renderSummaryDetails()"><summary>對戰與讓桿資料</summary><div id="summaryExtra"></div></details>`;
+  if(currentPage==='summary'){void mountSummaryPlayerPhoto(photoPlayer);if(groups.some(g=>!metadata.has(g.id)))loadSummaryRoundMetadata();}
 }
 function renderSummaryDetails(){
   const box=document.getElementById('summaryExtra');if(!box||box.dataset.loaded)return;
   box.dataset.loaded='true';
-  let html=renderSeasonLeaderboard()+renderLifetimeRankings()+renderLeaderboards()+renderRankings()+renderMatchupHistory()+renderPlayerStats()+renderHeadToHead()+renderHandicapTrend();
+  let html=renderHandicapTrend();
   html+='<div class="card"><h2>私人恩怨資料庫</h2><div class="scroll"><table><tr><th>讓桿方</th><th>受讓方</th><th>洞數</th></tr>';
   db.matchups.forEach(m=>html+=`<tr><td>${adminEscapeHtml(m.giver)}</td><td>${adminEscapeHtml(m.receiver)}</td><td>${adminEscapeHtml(m.holes_given)}</td></tr>`);
-  box.innerHTML=html+'</table></div></div>';
+  box.innerHTML=html+'</table></div></div>'+renderHeadToHead();
   compactSummarySections();
 }
 function renderRoundHistoryPage(){
