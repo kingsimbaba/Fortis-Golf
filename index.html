@@ -704,6 +704,35 @@ th{color:var(--muted)}
 #summaryContent .fg-card-last button{display:inline-block;width:auto;min-height:28px;padding:4px 9px;font-size:11px;vertical-align:middle}
 @media(max-width:480px){.fg-card-hero{padding:16px 13px;gap:11px}.fg-card-monogram{width:58px;height:58px;font-size:25px}.fg-card-crest{width:35px;height:35px}.fg-card-body{padding:10px;gap:10px}.fg-card-last{padding:11px}.fg-card-last-total{font-size:30px}#summaryContent .fg-card-record table{min-width:310px}#summaryContent .fg-card-record th,#summaryContent .fg-card-record td{padding:10px 3px;font-size:12px}#summaryContent .fg-card-record th{font-size:10px}#summaryContent .fg-card-record th:first-child,#summaryContent .fg-card-record td:first-child{padding-left:7px}}
 .high-contrast #summaryContent .fg-player-card,.high-contrast .fg-card-last,.high-contrast .fg-card-record{border-color:#fff}
+
+/* Statistics VS mode; individual trading card styles remain unchanged. */
+#summaryContent .fg-vs-mode,#summaryContent .fg-vs-period{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:12px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+#summaryContent .fg-vs-period{grid-template-columns:repeat(3,minmax(0,1fr));margin:0;background:#192731;border-color:#445448}
+#summaryContent .fg-vs-mode button,#summaryContent .fg-vs-period button{min-height:40px;margin:0;padding:7px 4px;border:0;border-radius:8px;background:transparent;color:var(--text);font-size:13px;line-height:1.2}
+#summaryContent .fg-vs-period button{color:#dce6e1}
+#summaryContent .fg-vs-mode button[aria-pressed=true],#summaryContent .fg-vs-period button[aria-pressed=true]{background:#d8bd82;color:#17251f;font-weight:800}
+#summaryContent .fg-vs-select{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
+#summaryContent .fg-vs-hero{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;text-align:center;align-items:center}
+#summaryContent .fg-vs-person{display:grid;justify-items:center;gap:8px;min-width:0}
+#summaryContent .fg-vs-person .fg-card-name{font-size:clamp(17px,4.7vw,30px);color:#f2d89f}
+#summaryContent .fg-vs-person:last-child .fg-card-name{color:#a9d2fc}
+#summaryContent .fg-vs-mark{font-size:26px;color:#dec799;font-weight:900;font-style:italic}
+#summaryContent .fg-vs-stat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr);align-items:center;gap:4px;padding:9px 0;border-bottom:1px solid #394c43;font-variant-numeric:tabular-nums}
+#summaryContent .fg-vs-stat:last-child{border-bottom:0}
+#summaryContent .fg-vs-stat b{font-size:19px;text-align:center;color:#f2d89f;overflow-wrap:anywhere}
+#summaryContent .fg-vs-stat b:last-child{color:#a9d2fc}
+#summaryContent .fg-vs-stat span{font-size:12px;color:#c8d5cd;text-align:center}
+#summaryContent .fg-vs-meter{display:flex;height:8px;overflow:hidden;border-radius:5px;background:#445448;margin:8px 0}
+#summaryContent .fg-vs-details{margin-top:12px;padding:0 12px}
+#summaryContent .fg-vs-details>summary{padding:14px 0;font-weight:700;cursor:pointer}
+#summaryContent .fg-vs-list{display:grid;gap:7px;padding-bottom:12px}
+#summaryContent .fg-vs-entry{border-top:1px solid var(--line);padding:9px 0;overflow-wrap:anywhere}
+#summaryContent .fg-vs-entry summary{cursor:pointer;padding:5px 0}
+#summaryContent .fg-vs-entry button{width:auto;margin:6px 6px 0 0;min-height:36px;padding:5px 10px;font-size:12px}
+#summaryContent .fg-vs-chart{display:flex;align-items:flex-end;gap:6px;overflow-x:auto;padding:12px 0}
+#summaryContent .fg-vs-chart>div{flex:1;min-width:30px;display:grid;justify-items:center;gap:4px;font-size:10px}
+#summaryContent .fg-vs-chart i{display:block;width:20px;background:#b99a5e;border-radius:4px 4px 0 0}
+
 /* All authenticated app tabs share one viewport-height shell; the footer is
    a flex sibling of the scrolling content, never an iOS fixed scroll layer. */
 html:has(> body > .nav:not(.hidden)){overflow:hidden}
@@ -927,7 +956,7 @@ function courseAdminName(c){
 // Keep geographic identifiers stable; localize display text only.
 const JAPAN_AREA_LABELS=Object.freeze({"Hokkaido":"北海道","Tohoku":"東北","Kanto":"關東","Chubu":"中部","Kansai":"關西","Chugoku":"中國地方","Shikoku":"四國","Kyushu":"九州","Okinawa":"沖繩","Aomori":"青森","Iwate":"岩手","Miyagi":"宮城","Akita":"秋田","Yamagata":"山形","Fukushima":"福島","Ibaraki":"茨城","Tochigi":"栃木","Gunma":"群馬","Saitama":"埼玉","Chiba":"千葉","Tokyo":"東京","Kanagawa":"神奈川","Niigata":"新潟","Toyama":"富山","Ishikawa":"石川","Fukui":"福井","Yamanashi":"山梨","Nagano":"長野","Gifu":"岐阜","Shizuoka":"靜岡","Aichi":"愛知","Mie":"三重","Shiga":"滋賀","Kyoto":"京都","Osaka":"大阪","Hyogo":"兵庫","Nara":"奈良","Wakayama":"和歌山","Tottori":"鳥取","Shimane":"島根","Okayama":"岡山","Hiroshima":"廣島","Yamaguchi":"山口","Tokushima":"德島","Kagawa":"香川","Ehime":"愛媛","Kochi":"高知","Fukuoka":"福岡","Saga":"佐賀","Nagasaki":"長崎","Kumamoto":"熊本","Oita":"大分","Miyazaki":"宮崎","Kagoshima":"鹿兒島"});
 function japanAreaLabel(value){return Object.prototype.hasOwnProperty.call(JAPAN_AREA_LABELS,value)?JAPAN_AREA_LABELS[value]:value;}
-const APP_BUILD_VERSION='2026.12.26.05';
+const APP_BUILD_VERSION='2026.12.27.01';
 const errorMonitor=FortisErrorMonitor.create({version:APP_BUILD_VERSION,ready:()=>!!currentSession?.access_token,send:event=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);return sb('rpc/fortis_monitor_record',{method:'POST',body:JSON.stringify(event),signal:controller.signal}).finally(()=>clearTimeout(timer));}});
 let fortisUpdateReloading=false;
 let fortisStartupPending=true, fortisLoginLoads=0, fortisDataLoad=null, fortisSeasonLoad=null;
@@ -3737,12 +3766,15 @@ function renderHome(){
 
 
 let summaryPlayer='all';
+let summaryMode='player',summaryOpponent='',summaryVsPeriod='season';
+let summaryVsHistory=null,summaryVsLoad=null,summaryVsFailed=false;
 let summaryCardOwner=null;
 let summaryRoundMetadata=null;
 let summaryRoundMetadataLoad=null;
 let summaryRoundMetadataFailed=false;
 function invalidateSummaryRoundMetadata(){
   summaryRoundMetadata=null;summaryRoundMetadataLoad=null;summaryRoundMetadataFailed=false;
+  summaryVsHistory=null;summaryVsLoad=null;summaryVsFailed=false;
 }
 function summaryPlayerRoundGroups(name){
   const grouped=new Map();
@@ -3915,25 +3947,156 @@ async function removeSummaryPlayerPhoto(){
     if(error)throw error;
   });
 }
+
+function summaryVsModes(){
+  return '<div class="fg-vs-mode" role="group" aria-label="統計模式"><button type="button" aria-pressed="'+(summaryMode==='player')+'" onclick="summaryMode=\'player\';renderSummary()">球員數據</button><button type="button" aria-pressed="'+(summaryMode==='vs')+'" onclick="summaryMode=\'vs\';renderSummary()">球員對決 VS</button></div>';
+}
+function summaryVsLoadHistory(){
+  if(summaryVsHistory||summaryVsLoad||summaryVsFailed||!currentUser?.id||!currentSession)return;
+  const request={owner:currentUser.id};summaryVsLoad=request;
+  loadPaged('matchup_history?select=*&order=id.desc').then(rows=>{
+    if(summaryVsLoad===request&&currentUser?.id===request.owner)summaryVsHistory=rows;
+  }).catch(()=>{
+    if(summaryVsLoad===request&&currentUser?.id===request.owner)summaryVsFailed=true;
+  }).finally(()=>{
+    if(summaryVsLoad!==request)return;
+    summaryVsLoad=null;
+    if(currentUser?.id===request.owner&&currentPage==='summary'&&summaryMode==='vs')renderSummary();
+  });
+}
+function summaryVsSamePair(row,a,b){
+  return (row.giver===a&&row.receiver===b)||(row.giver===b&&row.receiver===a);
+}
+function summaryVsResult(row,a){
+  if(row.result_holes==null||row.result_holes===''||!Number.isFinite(Number(row.result_holes)))return null;
+  return Number(row.result_holes)*(row.giver===a?1:-1);
+}
+function summaryVsDate(value){
+  return value&&Number.isFinite(Date.parse(value))?new Date(value).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}):'日期未確認';
+}
+function summaryVsHistoryInSeason(row,season){
+  if(!season||!Number.isFinite(Date.parse(row.played_at)))return false;
+  const start=Date.parse(season.started_at);
+  // The original season has no started_at; use its named calendar year in Taipei.
+  if(Number.isFinite(start))return Date.parse(row.played_at)>=start;
+  const year=String(season.season_name||'').match(/\b(20\d{2})/);
+  return !!year&&new Intl.DateTimeFormat('en',{timeZone:'Asia/Taipei',year:'numeric'}).format(new Date(row.played_at))===year[1];
+}
+function summaryVsData(a,b,season,period,history,metadata){
+  let matches=history.filter(h=>summaryVsSamePair(h,a,b)).sort((x,y)=>(Date.parse(y.played_at)||0)-(Date.parse(x.played_at)||0)||Number(y.id)-Number(x.id));
+  const other=new Map(summaryPlayerRoundGroups(b).map(g=>[g.id,g.rows]));
+  let shared=summaryPlayerRoundGroups(a).filter(g=>other.has(g.id)).map(g=>({id:g.id,a:g.rows,b:other.get(g.id),meta:metadata.get(g.id)}))
+    .sort((x,y)=>(Date.parse(y.meta?.played_at)||0)-(Date.parse(x.meta?.played_at)||0)||Number(y.id)-Number(x.id));
+  if(period==='season'){
+    matches=matches.filter(h=>summaryVsHistoryInSeason(h,season));
+    shared=season?shared.filter(g=>g.meta?.season_id!=null?String(g.meta.season_id)===String(season.id):[...g.a,...g.b].every(r=>String(r.season_id)===String(season.id))):[];
+  }else if(period==='last'){
+    matches=matches.slice(0,1);shared=shared.slice(0,1);
+  }
+  const results=matches.map(h=>summaryVsResult(h,a)).filter(r=>r!==null);
+  const wins=results.filter(r=>r>0).length,losses=results.filter(r=>r<0).length,ties=results.filter(r=>r===0).length;
+  const complete=shared.filter(g=>completePlayerRoundRows(g.a)&&completePlayerRoundRows(g.b));
+  const statsA=summaryCardTotals(complete.map(g=>({rows:g.a}))),statsB=summaryCardTotals(complete.map(g=>({rows:g.b})));
+  return {matches,shared,complete,wins,losses,ties,net:results.reduce((sum,r)=>sum+r,0),count:results.length,statsA,statsB};
+}
+function summaryVsSetPlayer(side,name){
+  if(side==='a'){if(name===summaryOpponent)summaryOpponent=summaryPlayer;summaryPlayer=name;}
+  else if(name!==summaryPlayer)summaryOpponent=name;
+  renderSummary();
+}
+async function mountSummaryVsPhoto(name,id){
+  const avatar=document.getElementById(id),player=summaryPhotoPlayer(name),owner=currentUser?.id;
+  if(!avatar||!player||!owner||!authClient||currentPage!=='summary'||currentProfile?.active===false)return;
+  const valid=()=>avatar.isConnected&&currentUser?.id===owner&&currentPage==='summary'&&summaryMode==='vs';
+  try{
+    const {data,error}=await authClient.storage.from('player-photos').download(summaryPhotoPath(player));
+    if(error||!data||!valid())return;
+    const url=await summaryPhotoDataUrl(data);if(!valid())return;
+    const img=avatar.querySelector('img'),placeholder=avatar.querySelector('.fg-player-swing');
+    img.onload=()=>{if(valid()){img.hidden=false;placeholder.hidden=true;}};
+    img.onerror=()=>{img.hidden=true;placeholder.hidden=false;};img.src=url;
+  }catch(e){console.warn('VS player photo unavailable');}
+}
+function summaryVsPerson(name,id){
+  return '<div class="fg-vs-person"><div class="fg-card-monogram" id="'+id+'"><span class="fg-player-swing" aria-label="揮桿球員">🏌️</span><img class="fg-player-photo" hidden alt="'+adminEscapeHtml(name)+' 的照片"></div><div class="fg-card-name">'+adminEscapeHtml(name)+'</div></div>';
+}
+function summaryVsSigned(n){return n==null?'—':n>0?'+'+n:String(n);}
+function renderSummaryVs(box,names){
+  if(!names.includes(summaryOpponent)||summaryOpponent===summaryPlayer)summaryOpponent='';
+  const a=summaryPlayer,b=summaryOpponent,season=activeFortisSeason(db.seasons);
+  const playerSelect=(side,selected,excluded)=>'<div class="fg-player-select"><label for="fgVs'+side+'">'+(side==='a'?'球員一':'球員二')+'</label><select id="fgVs'+side+'" onchange="summaryVsSetPlayer(\''+side+'\',this.value)">'+(side==='b'?'<option value="">選擇對手</option>':'')+names.filter(n=>n!==excluded).map(n=>'<option value="'+adminEscapeHtml(n)+'" '+(n===selected?'selected':'')+'>'+adminEscapeHtml(n)+'</option>').join('')+'</select></div>';
+  const header=summaryVsModes()+'<div class="fg-vs-select">'+playerSelect('a',a,'')+playerSelect('b',b,a)+'</div>';
+  if(!b){box.innerHTML=header+'<div class="card">請選擇第二位球員，比較雙方對戰紀錄。</div>';return;}
+  const periods=[['season',season?.season_name||'本季'],['career','生涯'],['last','最近一場']];
+  const periodControl='<div class="fg-vs-period" role="group" aria-label="比較期間">'+periods.map(([key,label])=>'<button type="button" aria-pressed="'+(summaryVsPeriod===key)+'" onclick="summaryVsPeriod=\''+key+'\';renderSummary()">'+adminEscapeHtml(label)+'</button>').join('')+'</div>';
+  const hero='<div class="fg-card-hero fg-vs-hero">'+summaryVsPerson(a,'fgVsPhotoA')+'<div class="fg-vs-mark">VS</div>'+summaryVsPerson(b,'fgVsPhotoB')+'</div>';
+  const metadata=summaryCardMetadataMap(),data=summaryVsData(a,b,season,summaryVsPeriod,summaryVsHistory||[],metadata);
+  const ready=!!summaryVsHistory,scopeReady=summaryVsPeriod!=='season'||!!season;
+  const missingDates=[...summaryPlayerRoundGroups(a),...summaryPlayerRoundGroups(b)].some(g=>!metadata.has(g.id)||!metadata.get(g.id)?.played_at);
+  const datesPending=missingDates&&!summaryRoundMetadata&&!summaryRoundMetadataFailed;
+  const grossReady=scopeReady&&!(summaryVsPeriod==='last'&&datesPending);
+  const stat=(left,label,right)=>'<div class="fg-vs-stat"><b>'+adminEscapeHtml(left)+'</b><span>'+adminEscapeHtml(label)+'</span><b>'+adminEscapeHtml(right)+'</b></div>';
+  const mstat=(left,label,right)=>stat(ready&&scopeReady?left:'—',label,ready&&scopeReady?right:'—');
+  const gstat=(left,label,right)=>stat(grossReady?left:'—',label,grossReady?right:'—');
+  const winRate=n=>data.count?Math.round(n/data.count*100)+'%':'—';
+  const m=db.matchups.find(r=>summaryVsSamePair(r,a,b));
+  const current=m?adminEscapeHtml(m.giver)+' 讓 '+adminEscapeHtml(m.receiver)+' '+adminEscapeHtml(m.holes_given)+' 洞':'尚無讓桿設定';
+  let body=periodControl;
+  if(!scopeReady)body+='<p class="fg-card-note">賽季尚未確認，請重新同步或查看生涯紀錄。</p>';
+  if(!ready)body+='<p class="fg-card-note">'+(summaryVsFailed?'對戰歷史載入失敗。 <button type="button" class="btn2" onclick="summaryVsFailed=false;renderSummary()">重試</button>':'正在載入完整對戰歷史…')+'</p>';
+  body+='<div class="fg-card-last"><div class="fg-card-section-label">個人對戰 · '+(ready&&scopeReady?data.count+' 場，平手 '+data.ties+' 場':'—')+'</div>'+
+    mstat(data.count?data.wins:'—','勝場',data.count?data.losses:'—')+mstat(winRate(data.wins),'勝率（含平手）',winRate(data.losses))+
+    mstat(data.count?summaryVsSigned(data.net):'—','累計輸贏（洞）',data.count?summaryVsSigned(-data.net):'—')+
+    (ready&&scopeReady&&data.count?'<div class="fg-vs-meter" aria-hidden="true"><span style="width:'+data.wins/data.count*100+'%;background:#d8bd82"></span><span style="width:'+data.ties/data.count*100+'%;background:#839089"></span><span style="width:'+data.losses/data.count*100+'%;background:#91bee8"></span></div>':'')+
+    '<p class="fg-card-note">目前讓桿：'+current+'</p></div>';
+  const sa=data.statsA,sb=data.statsB;
+  body+='<div class="fg-card-last"><div class="fg-card-section-label">共同出賽 · '+(grossReady?data.shared.length+' 場（完整 18 洞 '+data.complete.length+' 場）':'—')+'</div>'+
+    gstat(sa.avg,'平均桿數',sb.avg)+gstat(sa.best,'最佳桿數',sb.best)+gstat(sa.rounds?sa.birdies:'—','博蒂',sb.rounds?sb.birdies:'—')+gstat(sa.rounds?sa.eagles:'—','老鷹',sb.rounds?sb.eagles:'—')+gstat(sa.rounds?sa.albatross:'—','信天翁',sb.rounds?sb.albatross:'—')+gstat(sa.rounds?sa.hio:'—','一桿進洞',sb.rounds?sb.hio:'—')+'</div>';
+  if(summaryVsPeriod==='last')body+='<p class="fg-card-note">最近個人對戰：'+(ready&&data.matches[0]?summaryVsDate(data.matches[0].played_at):'—')+'；最近共同出賽：'+(grossReady&&data.shared[0]?summaryVsDate(data.shared[0].meta?.played_at):'—')+'。兩者可能不是同一場。</p>';
+  if(missingDates&&!datesPending)body+='<p class="fg-card-note">部分共同出賽日期未確認，暫按已知日期及回合 ID 排序。 <button type="button" class="btn2" onclick="invalidateSummaryRoundMetadata();renderSummary()">重試</button></p>';
+  const section=(title,content)=>'<details class="card fg-vs-details"><summary>'+title+'</summary><div class="fg-vs-list">'+content+'</div></details>';
+  let trend='<p class="small">尚無讓桿紀錄。</p>',historyHtml='';
+  if(ready&&scopeReady&&data.matches.length){
+    const rows=data.matches.slice(0,10).reverse(),max=Math.max(1,...rows.map(r=>Math.abs(Number(r.after_holes)||0)));
+    trend='<div class="fg-vs-chart">'+rows.map(r=>'<div><b>'+adminEscapeHtml(r.after_holes??'—')+'</b><i style="height:'+Math.max(3,Math.abs(Number(r.after_holes)||0)/max*80)+'px"></i><span>'+adminEscapeHtml(summaryVsDate(r.played_at).slice(-5))+'</span></div>').join('')+'</div><p class="small">最近 10 筆調整後讓桿洞數（不顯示讓桿方向）。</p>';
+    historyHtml=data.matches.map(r=>'<div class="fg-vs-entry"><b>'+adminEscapeHtml(summaryVsDate(r.played_at))+' · '+adminEscapeHtml(r.course||'未標示球場')+'</b><div class="small">'+adminEscapeHtml(a)+' '+summaryVsSigned(summaryVsResult(r,a))+' 洞 · '+adminEscapeHtml(r.giver)+' 原讓 '+adminEscapeHtml(r.before_holes??'—')+' 洞 → '+adminEscapeHtml(r.after_holes??'—')+' 洞</div></div>').join('');
+  }
+  if(!ready||!scopeReady)trend='<p class="small">對戰資料尚未確認。</p>';
+  let sharedHtml=grossReady?data.shared.map(g=>{
+    const total=rs=>rs.reduce((sum,r)=>sum+Number(r.gross_score),0);
+    const id=Number(g.id),safeId=Number.isSafeInteger(id)&&id>0;
+    return '<details class="fg-vs-entry"><summary><b>'+adminEscapeHtml(summaryVsDate(g.meta?.played_at))+' · '+adminEscapeHtml(g.meta?.round_name||courseNameZh(g.meta?.course_name||g.a[0]?.course_label||'')||'未命名回合')+'</b></summary><div class="small">'+adminEscapeHtml(a)+'：'+total(g.a)+' 桿 / '+g.a.length+' 洞 · '+adminEscapeHtml(b)+'：'+total(g.b)+' 桿 / '+g.b.length+' 洞</div>'+(safeId?'<button type="button" onclick="historicalGenerateScorecardPdf('+id+',\'download\')">PDF 記分卡</button><button type="button" class="btn2" onclick="openHistoricalRoundAchievements('+id+',this)">回合獎項</button>':'')+'</details>';
+  }).join(''):'';
+  box.innerHTML=header+'<article class="fg-player-card">'+hero+'<div class="fg-card-body">'+body+'</div></article>'+
+    section('讓桿走勢圖',trend)+section('私人恩怨','<p class="small">目前讓桿：'+current+'</p>')+
+    section('對戰紀錄','<b>個人對戰紀錄</b>'+(historyHtml||'<p class="small">'+(ready&&scopeReady?'所選期間尚無個人對戰紀錄。':'對戰資料尚未確認。')+'</p>')+'<b>共同出賽紀錄</b>'+(sharedHtml||'<p class="small">'+(grossReady?'所選期間尚無共同出賽紀錄。':'共同出賽資料尚未確認。')+'</p>'));
+  if(currentPage==='summary'){
+    void mountSummaryVsPhoto(a,'fgVsPhotoA');void mountSummaryVsPhoto(b,'fgVsPhotoB');
+    summaryVsLoadHistory();if(datesPending)loadSummaryRoundMetadata();
+  }
+}
+
 function renderSummary(){
   const box=document.getElementById('summaryContent');
   if(!box)return;
   const owner=currentUser?.id||null;
-  if(summaryCardOwner!==owner){summaryCardOwner=owner;summaryPlayer='all';invalidateSummaryRoundMetadata();}
+  if(summaryCardOwner!==owner){summaryCardOwner=owner;summaryPlayer='all';summaryMode='player';summaryOpponent='';summaryVsPeriod='season';invalidateSummaryRoundMetadata();}
   const names=[...new Set(db.players.map(p=>p.name).concat(db.scores.map(s=>s.player_name)).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   if(!names.includes(summaryPlayer)){
     const own=getDashboardPlayerName();
     summaryPlayer=names.includes(own)?own:names[0]||'all';
   }
   const selector=`<div class="fg-player-select"><label for="fgSummaryPlayer">選擇球員</label><select id="fgSummaryPlayer" onchange="summaryPlayer=this.value;renderSummary()" ${names.length?'':'disabled'}>${names.length?names.map(n=>`<option value="${adminEscapeHtml(n)}" ${summaryPlayer===n?'selected':''}>${adminEscapeHtml(n)}</option>`).join(''):'<option>尚無球員</option>'}</select></div>`;
-  if(!names.length){box.innerHTML=selector+'<div class="card">尚無球員資料。</div>';return;}
+  const modeSelector=summaryVsModes();
+  if(!names.length){box.innerHTML=modeSelector+selector+'<div class="card">尚無球員資料。</div>';return;}
+  if(summaryMode==='vs'){renderSummaryVs(box,names);return;}
   const season=activeFortisSeason(db.seasons),groups=summaryPlayerRoundGroups(summaryPlayer);
   const metadata=summaryCardMetadataMap();
   const current=season?summaryCardTotals(groups.map(g=>({id:g.id,rows:g.rows.filter(r=>String(r.season_id)===String(season.id))}))):null;
   const career=summaryCardTotals(groups);
   const recordRow=(label,s)=>`<tr><td>${adminEscapeHtml(label)}</td>${(s?[s.rounds,s.avg,s.best,s.birdies,s.eagles,s.albatross,s.hio]:Array(7).fill('—')).map(x=>'<td>'+x+'</td>').join('')}</tr>`;
   const photoPlayer=summaryPhotoPlayer(summaryPlayer);
-  box.innerHTML=selector+`<article class="fg-player-card"><div class="fg-card-hero"><div class="fg-card-monogram" id="fgSummaryPhoto"><span class="fg-player-swing" aria-label="揮桿球員">🏌️</span><img class="fg-player-photo" alt="${adminEscapeHtml(summaryPlayer)} 的照片" hidden></div><div class="fg-card-hero-info"><div class="fg-card-brand">FORTIS GOLF</div><div class="fg-card-name">${adminEscapeHtml(summaryPlayer)}</div><div class="fg-card-season">${season?adminEscapeHtml(season.season_name||'本季'):'賽季尚未確認'}</div>${summaryPhotoTools(photoPlayer)}</div><img class="fg-card-crest" src="/icon-192.png" alt="Fortis Golf"></div><div class="fg-card-body">${summaryCardLastRound(groups,metadata)}<div class="fg-card-record"><div class="fg-card-section-label">球員戰績</div><div class="fg-card-record-scroll"><table aria-label="本季及生涯戰績"><thead><tr><th>期間</th><th>場次</th><th>均桿</th><th>最佳</th><th>鳥</th><th>鷹</th><th>信天翁</th><th>一桿進洞</th></tr></thead><tbody>${recordRow('本季',current)}${recordRow('生涯',career)}</tbody></table></div></div><p class="fg-card-note">戰績以已儲存的完整 18 洞回合計算；鳥、鷹、信天翁及一桿進洞為累計次數。</p></div></article><details class="card fg-summary-more" ontoggle="if(this.open)renderSummaryDetails()"><summary>對戰與讓桿資料</summary><div id="summaryExtra"></div></details>`;
+  box.innerHTML=modeSelector+selector+`<article class="fg-player-card"><div class="fg-card-hero"><div class="fg-card-monogram" id="fgSummaryPhoto"><span class="fg-player-swing" aria-label="揮桿球員">🏌️</span><img class="fg-player-photo" alt="${adminEscapeHtml(summaryPlayer)} 的照片" hidden></div><div class="fg-card-hero-info"><div class="fg-card-brand">FORTIS GOLF</div><div class="fg-card-name">${adminEscapeHtml(summaryPlayer)}</div><div class="fg-card-season">${season?adminEscapeHtml(season.season_name||'本季'):'賽季尚未確認'}</div>${summaryPhotoTools(photoPlayer)}</div><img class="fg-card-crest" src="/icon-192.png" alt="Fortis Golf"></div><div class="fg-card-body">${summaryCardLastRound(groups,metadata)}<div class="fg-card-record"><div class="fg-card-section-label">球員戰績</div><div class="fg-card-record-scroll"><table aria-label="本季及生涯戰績"><thead><tr><th>期間</th><th>場次</th><th>均桿</th><th>最佳</th><th>鳥</th><th>鷹</th><th>信天翁</th><th>一桿進洞</th></tr></thead><tbody>${recordRow('本季',current)}${recordRow('生涯',career)}</tbody></table></div></div><p class="fg-card-note">戰績以已儲存的完整 18 洞回合計算；鳥、鷹、信天翁及一桿進洞為累計次數。</p></div></article><details class="card fg-summary-more" ontoggle="if(this.open)renderSummaryDetails()"><summary>對戰與讓桿資料</summary><div id="summaryExtra"></div></details>`;
   if(currentPage==='summary'){void mountSummaryPlayerPhoto(photoPlayer);if(groups.some(g=>!metadata.has(g.id)))loadSummaryRoundMetadata();}
 }
 function renderSummaryDetails(){
