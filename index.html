@@ -704,10 +704,10 @@ th{color:var(--muted)}
 #summaryContent .fg-card-last button{display:inline-block;width:auto;min-height:28px;padding:4px 9px;font-size:11px;vertical-align:middle}
 @media(max-width:480px){.fg-card-hero{padding:16px 13px;gap:11px}.fg-card-monogram{width:58px;height:58px;font-size:25px}.fg-card-crest{width:35px;height:35px}.fg-card-body{padding:10px;gap:10px}.fg-card-last{padding:11px}.fg-card-last-total{font-size:30px}#summaryContent .fg-card-record table{min-width:310px}#summaryContent .fg-card-record th,#summaryContent .fg-card-record td{padding:10px 3px;font-size:12px}#summaryContent .fg-card-record th{font-size:10px}#summaryContent .fg-card-record th:first-child,#summaryContent .fg-card-record td:first-child{padding-left:7px}}
 .high-contrast #summaryContent .fg-player-card,.high-contrast .fg-card-last,.high-contrast .fg-card-record{border-color:#fff}
-/* Keep Statistics in its own viewport-height layout. A flex footer avoids iOS
-   fixed-layer misplacement when the expandable ranking content grows. */
-html:has(> body > .wrap > #summary:not(.hidden)){overflow:hidden}
-body:has(> .wrap > #summary:not(.hidden)){
+/* All authenticated app tabs share one viewport-height shell; the footer is
+   a flex sibling of the scrolling content, never an iOS fixed scroll layer. */
+html:has(> body > .nav:not(.hidden)){overflow:hidden}
+body:has(> .nav:not(.hidden)){
   display:flex;
   flex-direction:column;
   height:100vh;
@@ -716,12 +716,12 @@ body:has(> .wrap > #summary:not(.hidden)){
   overflow:hidden;
   padding-bottom:0;
 }
-body:has(> .wrap > #summary:not(.hidden)) > header{
+body:has(> .nav:not(.hidden)) > header{
   position:relative;
   top:auto;
   flex:0 0 auto;
 }
-body:has(> .wrap > #summary:not(.hidden)) > .wrap{
+body:has(> .nav:not(.hidden)) > .wrap{
   flex:1 1 0;
   min-height:0;
   min-width:0;
@@ -731,7 +731,7 @@ body:has(> .wrap > #summary:not(.hidden)) > .wrap{
   overscroll-behavior-y:contain;
   -webkit-overflow-scrolling:touch;
 }
-body:has(> .wrap > #summary:not(.hidden)) > .nav{
+body:has(> .nav:not(.hidden)) > .nav{
   position:relative;
   inset:auto;
   flex:0 0 auto;
@@ -5906,10 +5906,16 @@ function openNewRoundFromHome(){
   showPage('setup');
   const homeNav=document.getElementById('navHome');
   if(homeNav) homeNav.classList.add('active');
-  window.scrollTo({top:0,behavior:'smooth'});
 }
 
+function scrollFortisPageTop(){
+  const nav=document.querySelector('body > .nav');
+  const scroller=document.querySelector('body > .wrap');
+  if(nav&&!nav.classList.contains('hidden')&&scroller){scroller.scrollTop=0;return;}
+  window.scrollTo({top:0,behavior:'instant'});
+}
 function showPage(id){
+  const previousPage=currentPage;
   currentPage=id;
 
   document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));
@@ -5921,16 +5927,17 @@ function showPage(id){
   let nb=document.getElementById('nav'+navTarget);
   if(nb) nb.classList.add('active');
 
-  if(id==='scorePage') window.scrollTo({top:0,behavior:'instant'});
   if(id==='home') renderHome();
   if(id==='costs') renderPersonalCosts();
-  if(id==='summary'){renderSummary();window.scrollTo({top:0,behavior:'instant'});const scroller=document.querySelector('body > .wrap');if(scroller)scroller.scrollTop=0;}
-  if(id==='roundHistoryPage'){renderRoundHistoryPage();window.scrollTo({top:0,behavior:'instant'});}
+  if(id==='summary') renderSummary();
+  if(id==='roundHistoryPage') renderRoundHistoryPage();
   if(id==='admin'){
     renderAdmin();
     setTimeout(renderProductionInfrastructureCard,0);
   }
   if(id==='setup'){renderRecentCourses();updateSetupSummary();}
+  const nav=document.querySelector('body > .nav');
+  if((previousPage!==id&&nav&&!nav.classList.contains('hidden'))||['scorePage','summary','roundHistoryPage'].includes(id))scrollFortisPageTop();
 }
 function changeTheme(){
   const mode=document.getElementById('themeSelector')?.value||'dark';
