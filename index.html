@@ -5003,6 +5003,24 @@ async function adminRoundSecurity(sid,action='inspect'){
   document.getElementById('roundSecurityOverlay')?.remove();
   const el=document.createElement('div');el.id='roundSecurityOverlay';el.className='achievement-overlay';
   el.innerHTML=`<div class="achievement-panel"><h2>記分權限</h2><p>${state.status==='finished'?'整場已儲存並鎖定':state.status==='draft'?'建立者與管理員可編輯':'已取消'}</p><p class="small">記分員帳號：${adminEscapeHtml(state.creator_id)}</p>${state.status==='finished'?`<button onclick="adminRoundSecurity('${sid}','reopen')">管理員重新開放</button>`:state.status==='draft'?`<button onclick="adminRoundSecurity('${sid}','finish')">鎖定已儲存回合</button>`:''}<h3>最近變更紀錄</h3><pre style="max-height:45vh;overflow:auto;white-space:pre-wrap;text-align:left">${adminEscapeHtml(JSON.stringify(state.audit,null,2))}</pre><button class="btn2" onclick="document.getElementById('roundSecurityOverlay').remove()">關閉</button></div>`;
+  if(state.status==='draft'){
+   const correct=document.createElement('button');
+   correct.className='btn2';
+   correct.textContent='更正球員姓名';
+   correct.onclick=async()=>{
+    const oldName=prompt('輸入這場回合原本儲存的球員姓名');
+    if(!oldName)return;
+    const newName=prompt('輸入球員名單上的正確姓名');
+    if(!newName||!confirm('將此回合的「'+oldName+'」更正為「'+newName+'」？'))return;
+    correct.disabled=true;
+    try{
+     const count=await sb('rpc/fortis_correct_round_player',{method:'POST',body:JSON.stringify({p_session:sid,p_old:oldName,p_new:newName.trim()})});
+     alert('已更正 '+count+' 筆成績。');
+     location.reload();
+    }catch(e){alert('更正失敗：'+e.message);correct.disabled=false;}
+   };
+   el.querySelector('h3').before(correct);
+  }
   document.body.appendChild(el);
  }catch(e){alert('權限操作失敗：'+e.message);}
 }
