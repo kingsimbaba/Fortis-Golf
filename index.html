@@ -5594,6 +5594,45 @@ async function refreshPlayerWarnings(target){
       const similar=players.filter(p=>playerNamesSimilar(p.name,x.name)||playerNameKey(p.name)===playerNameKey(x.name)).map(p=>p.name);
       details.textContent=(x.account?'已註冊 Player 帳號 · ':'')+x.rounds.size+' 場 / '+x.scores+' 洞'+(similar.length?' · 可能相同球員：'+similar.slice(0,5).join('、'):'');
       info.append(details);row.append(info);
+      if(similar.length&&x.rounds.size){
+        const controls=document.createElement('div');
+        const match=document.createElement('select');
+        match.setAttribute('aria-label','選擇現有球員');
+        match.add(new Option('選擇現有球員',''));
+        [...new Set(similar)].forEach(name=>match.add(new Option(name,name)));
+        const roundChoice=document.createElement('select');
+        roundChoice.setAttribute('aria-label','選擇回合');
+        [...x.rounds].forEach(id=>roundChoice.add(new Option('回合 #'+id,id)));
+        roundChoice.hidden=x.rounds.size===1;
+        const link=document.createElement('button');
+        link.className='btn2';
+        link.textContent='對應現有球員';
+        link.disabled=true;
+        match.onchange=()=>{link.disabled=!match.value;};
+        link.onclick=async()=>{
+          const name=match.value;
+          const id=Number(roundChoice.value);
+          if(!name||!Number.isSafeInteger(id)||id<=0)return;
+          match.disabled=roundChoice.disabled=link.disabled=true;
+          try{
+            const [round]=await sb('fortis_rounds?select=round_name,security_session_id&id=eq.'+id);
+            if(!round?.security_session_id)throw new Error('這場回合沒有記分權限紀錄');
+            const sid=round.security_session_id;
+            const state=await sb('rpc/fortis_round_command',{method:'POST',body:JSON.stringify({action:'inspect',sid})});
+            const label=round.round_name||('回合 #'+id);
+            if(!confirm(label+'：將「'+x.name+'」對應到「'+name+'」？'+(state.status==='finished'?' 此操作會先重新開放回合。':'')))return;
+            if(state.status==='finished'){
+              await sb('rpc/fortis_round_command',{method:'POST',body:JSON.stringify({action:'reopen',sid})});
+            }
+            const count=await sb('rpc/fortis_correct_round_player',{method:'POST',body:JSON.stringify({p_session:sid,p_old:x.name,p_new:name})});
+            alert('已更正 '+count+' 筆成績。');
+            location.reload();
+          }catch(e){alert('更正失敗：'+e.message);}
+          finally{match.disabled=roundChoice.disabled=false;link.disabled=!match.value;}
+        };
+        controls.append(match,roundChoice,link);
+        info.append(controls);
+      }
       const add=document.createElement('button');add.className='btn2';add.textContent='加入球員資料庫';add.onclick=()=>adminRegisterPlayer(x.name);row.append(add);
       if(!x.account){const guest=document.createElement('button');guest.className='btn2';guest.textContent='保留為訪客';guest.onclick=()=>{const keys=playerGuestKeys();keys.add(playerNameKey(x.name));localStorage.setItem('fortisReviewedGuests:'+currentUser.id,JSON.stringify([...keys]));void refreshPlayerWarnings(target);};row.append(guest);}
       card.append(row);
