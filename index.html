@@ -824,7 +824,7 @@ body:has(> .nav:not(.hidden)) > .nav{
       </div>
       <div id="fgCountries" aria-label="有球場資料的國家"></div>
       <div id="fgRegionGroup" class="fg-location-group" hidden><strong>地區</strong><div id="fgRegions" class="fg-location-chips" aria-label="地區"></div></div>
-      <div id="fgPrefectureGroup" class="fg-location-group" hidden><strong>縣市 / Prefecture</strong><div id="fgPrefectures" class="fg-location-chips" aria-label="縣市或都道府縣"></div></div>
+      <div id="fgPrefectureGroup" class="fg-location-group" hidden><strong>縣市</strong><div id="fgPrefectures" class="fg-location-chips" aria-label="縣市或都道府縣"></div></div>
       <div id="fgCityGroup" class="fg-location-group" hidden><strong>城市周邊 · 35 公里直線距離</strong><div id="fgCities" class="fg-location-chips" aria-label="城市周邊球場"></div></div>
       <p class="fg-globe-hint" style="font-size:10px">底圖：<a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>；界線：<a href="https://github.com/ricewin/simplify-japan-geojson" target="_blank" rel="noopener">日本國土交通省／簡化圖資（CC BY 4.0）</a>、<a href="https://github.com/g0v/twgeojson" target="_blank" rel="noopener">台灣 g0v</a>、<a href="https://github.com/yapweijun1996/Singapore-3D-Map-Demo/blob/main/docs/DATA.md" target="_blank" rel="noopener">新加坡 URA</a></p>
       <div class="fg-globe-results"><p id="fgGlobeStatus" role="status" aria-live="polite"></p><div id="fgGlobeResults"></div></div>
@@ -1756,7 +1756,7 @@ function updatePrefectureFilter(){
 
   if(prefectureSel){
     prefectureSel.innerHTML = '';
-    prefectureSel.add(new Option('全部縣市 / Prefecture', ''));
+    prefectureSel.add(new Option('全部縣市', ''));
 
     const prefectures = [...new Set(
       db.courses
@@ -6701,7 +6701,7 @@ let lon=121,lat=24,zoom=1,mode='country',focusedCountry='',focusedRegion='',focu
 let model=[],tile=null,globeImage=null,surface=null,surfaceCtx=null,screenSize=0;
 let shapes=null,boundaryShapes=[],landReady=false,assetsStarted=false,settleTimer=0,dragQuality=false;
 const pointers=new Map();let gestureMoved=0,pinched=false;
-const translations={Kansai:'關西',Kyushu:'九州',Shikoku:'四國',Kanto:'關東',Chubu:'中部',Tohoku:'東北',Hokkaido:'北海道',Chugoku:'中國地方',Okinawa:'沖繩',Hyogo:'兵庫',Fukuoka:'福岡',Tokushima:'德島',Osaka:'大阪',Kyoto:'京都',Tokyo:'東京',North:'北部',Central:'中部',South:'南部',East:'東部','East China':'華東','Dong Nai':'同奈','Ho Chi Minh City':'胡志明市','Ho Tram':'胡川'};
+const translations={Guangdong:'广东',Zhuhai:'珠海',Zhongshan:'中山',Shanghai:'上海',Kansai:'關西',Kyushu:'九州',Shikoku:'四國',Kanto:'關東',Chubu:'中部',Tohoku:'東北',Hokkaido:'北海道',Chugoku:'中國地方',Okinawa:'沖繩',Hyogo:'兵庫',Fukuoka:'福岡',Tokushima:'德島',Osaka:'大阪',Kyoto:'京都',Tokyo:'東京',North:'北部',Central:'中部',South:'南部',East:'東部','East China':'華東','Dong Nai':'同奈','Ho Chi Minh City':'胡志明市','Ho Tram':'胡川'};
 const areaLabel=s=>translations[s]||japanAreaLabel(s);
 const TW_RADIUS=35;
 // Approximate city centers. These are nearby-course searches, not administrative boundaries.
