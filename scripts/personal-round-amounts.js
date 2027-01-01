@@ -67,7 +67,7 @@ function summaryHtml(stats,{title='我的打球成本',scope='全部歷史 · �
  if('fixed_total' in stats)lines.push(['固定費用（已認列）','fixed',false,stats.cost_count],['含已填固定費總成本','combined',false,stats.cost_count]);
  return `<div class="fg-section-heading"><h2>${escape(title)}</h2><span class="small">${escape(scope)}</span></div><div class="scroll"><table><thead><tr><th>項目</th><th>累計金額</th><th>每場平均</th><th>已填場數</th></tr></thead><tbody>${lines.map(([label,key,signed,count])=>`<tr><td>${label}</td><td>${format(stats[key+'_total'],signed)}</td><td>${format(stats[key+'_average'],signed)}</td><td>${Number(count)||0}</td></tr>`).join('')}</tbody></table></div>${showRules?`<p class="small">淨成本＝果嶺費－遊戲淨輸贏，負數表示淨賺。遊戲贏／輸款依每場淨結果分組，平均以已填遊戲金額的場數計算。淨成本平均只計果嶺費及遊戲金額皆已填的場次；空白不當作 0。</p><p class="small">從「回合紀錄 → 個人收支」補填果嶺費與輸贏，儲存後自動更新。</p>`:''}`;
 }
-const mounts=new WeakMap();
+const mounts=new WeakMap(), reportScopes=new WeakMap();
 async function mountSummary(element,context){
  if(!element)return;const userId=context.getUserId();if(!userId){element.replaceChildren();return;}
  const token={};mounts.set(element,token);summaries.add(element);element.innerHTML='<h2>我的打球成本</h2><p role="status">正在讀取全部歷史收支…</p>';
@@ -132,11 +132,66 @@ async function openAnnual(year,context){
  }catch{if(valid())element.querySelector('[role="status"]').textContent='無法讀取年度固定費用，請關閉後重試。';}
 }
 
+
+function ledgerStats(rows){
+ const result={record_count:rows.length};
+ const groups={fee:[],game:[],cost:[],winnings:[],losses:[],...Object.fromEntries(FIELDS.map(([key])=>[key,[]]))};
+ for(const row of rows){
+  const fee=greenFee(row.green_fee),game=total(row),cost=netCost(row);
+  if(fee!==null)groups.fee.push(fee);
+  if(game!==null){groups.game.push(game);groups.winnings.push(Math.max(0,game));groups.losses.push(Math.min(0,game));}
+  if(cost!==null)groups.cost.push(cost);
+  for(const [key] of FIELDS){const n=cents(row[key]);if(n!==null)groups[key].push(n);}
+ }
+ for(const [key,values] of Object.entries(groups)){
+  const sum=values.reduce((a,b)=>a+b,0);
+  result[key+'_count']=values.length;
+  result[key+'_total']=values.length?decimal(sum):null;
+  result[key+'_average']=values.length?decimal(Math.round(sum/values.length)):null;
+ }
+ return result;
+}
+function scopedLedger(rows,report,scope){
+ const start=String(report.tracking_start_date||'1900-01-01');
+ const from=scope==='month'?String(report.as_of).slice(0,7)+'-01':scope==='year'?String(report.year)+'-01-01':start;
+ const floor=from>start?from:start;
+ return rows.filter(row=>{const date=String(row.fortis_rounds?.played_at||'');if(!date)return false;
+  const d=new Date(date);if(!Number.isFinite(d.getTime()))return false;
+  const taipei=new Date(d.getTime()+8*3600000).toISOString().slice(0,10);
+  return taipei>=floor&&taipei<=report.as_of;
+ });
+}
+async function loadLedger(context,userId,report,valid){
+ const from=String(report.tracking_start_date||'1900-01-01')+'T00:00:00+08:00';
+ const until=new Date().toISOString();
+ const rows=[];let cursor=null;
+ while(valid()){
+  const path='golf_personal_round_amounts?select=round_id,green_fee,fortis_amount,individual_amount,other_amount,fortis_rounds!inner(played_at)&user_id=eq.'+encodeURIComponent(userId)+'&fortis_rounds.played_at=gte.'+encodeURIComponent(from)+'&fortis_rounds.played_at=lte.'+encodeURIComponent(until)+'&order=round_id.asc&limit=100'+(cursor===null?'':'&round_id=gt.'+encodeURIComponent(cursor));
+  const page=await context.api(path);
+  if(!valid())return null;
+  if(!Array.isArray(page))throw Error('Invalid ledger response');
+  if(!page.length)return rows;
+  rows.push(...page);
+  const next=String(page[page.length-1].round_id);
+  if(!/^\d+$/.test(next)||next===cursor)throw Error('Invalid ledger cursor');
+  cursor=next;
+ }
+ return null;
+}
+function overviewHtml(report,scope='year',rows=null,failed=false){
+ const local=rows===null?null:ledgerStats(scopedLedger(rows,report,scope));
+ const stats=scope==='month'?local:(scope==='all'?report.all_time:report.ytd);
+ const amount=(n,signed=false)=>n==null?'—':money(Math.round(Number(n)*100)).replace(signed?/^$/:/^\+/,'');
+ const items=[['累計果嶺費','fee_total',false],['累計遊戲淨輸贏','game_total',true],['球局淨成本','cost_total',false],['平均每場淨成本','cost_average',false]];
+ const color=(key,n)=>n==null?'':key==='game_total'?(Number(n)>0?'ok':Number(n)<0?'bad':''):key.startsWith('cost_')&&Number(n)<0?'ok':'';
+ return `<section class="card" aria-label="打球收支總覽"><div class="fg-section-heading"><h2>收支總覽</h2><span class="small">${escape(scope==='month'?String(report.as_of).slice(0,7):scope==='year'?String(report.year)+' 年度':'自成本起算日起')}</span></div><div role="group" aria-label="統計期間" style="display:flex;gap:6px;flex-wrap:wrap;margin:12px 0">${[['month','本月'],['year','本年度'],['all','歷年累計']].map(([key,label])=>`<button type="button" class="${key===scope?'':'btn2'}" data-cost-scope="${key}" aria-pressed="${key===scope}" style="flex:1;width:auto;white-space:nowrap">${label}</button>`).join('')}</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${items.map(([label,key,signed])=>`<div style="padding:12px;border:1px solid var(--line);border-radius:12px;min-width:0"><div class="small">${label}</div><b class="${color(key,stats?.[key])}" style="font-size:clamp(17px,4.2vw,25px);display:block;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;margin-top:4px">${amount(stats?.[key],signed)}</b></div>`).join('')}</div><p class="small">已記錄 ${stats?.record_count??'—'} 場 · 完整收支 ${stats?.cost_count??'—'} 場 · 平均果嶺費 ${amount(stats?.fee_average)} · 平均遊戲輸贏 ${amount(stats?.game_average,true)}</p>${scope!=='month'&&stats&&'combined_total' in stats?`<p class="small">含已認列固定費總成本 ${amount(stats.combined_total)} · 每場平均 ${amount(stats.combined_average)}${stats.membership_complete===false?'（會員費待補）':''}</p>`:''}<div class="scroll"><table style="width:100%"><thead><tr><th>遊戲項目</th><th>累計淨輸贏</th><th>已填場數</th></tr></thead><tbody>${FIELDS.map(([key,label])=>`<tr><td>${label}</td><td class="${color('game_total',local?.[key+'_total'])}">${amount(local?.[key+'_total'],true)}</td><td>${local?.[key+'_count']??'—'}</td></tr>`).join('')}</tbody></table></div>${rows===null?`<p class="small" role="status">${failed?'暫時無法讀取分項及本月收支，請重新整理。':'正在讀取分項收支…'}</p>`:''}<p class="small">淨成本＝果嶺費－遊戲淨輸贏；平均以完整填寫的場次計算，年度固定費另列。</p></section>`;
+}
+
 function reportHtml(report){
  const amount=(value,signed=false)=>value==null?'—':money(Math.round(Number(value)*100)).replace(signed?/^$/:/^\+/,'');
  const recent=Array.isArray(report.recent)?report.recent:[];
  const trackingDate=report.tracking_start_date,trackingYear=Number(String(trackingDate||'1900').slice(0,4)),configured=trackingYear>1900;
- return `<div class="personal-report-heading"><h1>打球收支</h1><p class="small">僅自己可見 · 截至 ${escape(report.as_of)}（台北時間）</p>${configured?`<p class="personal-cost-start">成本統計自 ${escape(trackingDate)} 起。較早球局不計生涯成本；跨越起算日的會員期，只認列起算日後的涵蓋天數。</p>`:''}</div>${membershipNoticeHtml(report)}${annualYearsHtml(report)}<section class="card"><h2>最近五場</h2><p class="small">依打球日期排序，包含尚未填寫收支的回合。此處為球局成本，年度固定費另計於年度及歷史總成本。</p>${recent.length?`<div class="scroll"><table class="personal-recent-costs"><thead><tr><th>日期／球局</th><th>果嶺費</th><th>遊戲淨輸贏</th><th>淨成本</th><th></th></tr></thead><tbody>${recent.map(r=>`<tr><td>${escape(r.date||'日期未填')}<br><b>${escape(r.title)}</b>${r.included_in_career===false?'<br><span class="small">不計生涯成本</span>':''}<br><span class="small">${escape(r.course)}</span></td><td data-label="果嶺費">${amount(r.green_fee)}</td><td data-label="遊戲淨輸贏">${amount(r.game_total,true)}</td><td data-label="淨成本">${amount(r.net_cost)}</td><td><button class="btn2" data-edit-round="${escape(r.round_id)}">填寫／修改</button></td></tr>`).join('')}</tbody></table></div><p class="small">最近五場中符合起算日期且已填完整 ${Number(report.recent_cost_count)||0} 場 · 淨成本合計 ${amount(report.recent_cost_total)} · 每場平均 ${amount(report.recent_cost_average)}</p>`:'<p class="small">尚無對應到你的已儲存回合。請先在個人收支選擇自己的球員名稱，或確認帳號顯示名稱與球員名稱相符。</p>'}</section><div class="personal-report-grid"><section class="card">${summaryHtml(report.ytd,{title:`今年至今（${report.year}）`,scope:'依打球日期 · 台北時間',showRules:false})}</section><section class="card">${summaryHtml(report.all_time,{title:configured?`生涯成本（${trackingYear} 起）`:'全部歷史',scope:configured?'自起算日期計算':'所有已填收支紀錄',showRules:false})}</section></div><section class="card small">淨成本＝果嶺費－遊戲淨輸贏；負數表示淨賺。果嶺費、遊戲及淨成本各依已填場數計算平均，空白不當作 0。遊戲贏／輸款依每場淨結果分組，平均使用已填遊戲金額的場數。</section>`;
+ return `<div class="personal-report-heading"><h1>打球收支</h1><p class="small">僅自己可見 · 截至 ${escape(report.as_of)}（台北時間）</p>${configured?`<p class="personal-cost-start">成本統計自 ${escape(trackingDate)} 起。較早球局不計生涯成本；跨越起算日的會員期，只認列起算日後的涵蓋天數。</p>`:''}</div><div data-cost-overview>${overviewHtml(report)}</div><section class="card"><h2>最近五場</h2><p class="small">依打球日期排序，包含尚未填寫收支的回合。此處為球局成本，年度固定費另計於年度及歷史總成本。</p>${recent.length?`<div class="scroll"><table class="personal-recent-costs"><thead><tr><th>日期／球局</th><th>果嶺費</th><th>遊戲淨輸贏</th><th>淨成本</th><th></th></tr></thead><tbody>${recent.map(r=>`<tr><td>${escape(r.date||'日期未填')}<br><b>${escape(r.title)}</b>${r.included_in_career===false?'<br><span class="small">不計生涯成本</span>':''}<br><span class="small">${escape(r.course)}</span></td><td data-label="果嶺費">${amount(r.green_fee)}</td><td data-label="遊戲淨輸贏">${amount(r.game_total,true)}</td><td data-label="淨成本">${amount(r.net_cost)}</td><td><button class="btn2" data-edit-round="${escape(r.round_id)}">填寫／修改</button></td></tr>`).join('')}</tbody></table></div><p class="small">最近五場中符合起算日期且已填完整 ${Number(report.recent_cost_count)||0} 場 · 淨成本合計 ${amount(report.recent_cost_total)} · 每場平均 ${amount(report.recent_cost_average)}</p>`:'<p class="small">尚無對應到你的已儲存回合。請先在個人收支選擇自己的球員名稱，或確認帳號顯示名稱與球員名稱相符。</p>'}</section><div class="personal-report-grid"><section class="card">${summaryHtml(report.ytd,{title:`今年至今（${report.year}）`,scope:'依打球日期 · 台北時間',showRules:false})}</section><section class="card">${summaryHtml(report.all_time,{title:configured?`生涯成本（${trackingYear} 起）`:'全部歷史',scope:configured?'自起算日期計算':'所有已填收支紀錄',showRules:false})}</section></div>${membershipNoticeHtml(report)}${annualYearsHtml(report)}<section class="card small">淨成本＝果嶺費－遊戲淨輸贏；負數表示淨賺。果嶺費、遊戲及淨成本各依已填場數計算平均，空白不當作 0。遊戲贏／輸款依每場淨結果分組，平均使用已填遊戲金額的場數。</section>`;
 }
 async function mountReport(element,context){
  if(!element)return;const userId=context.getUserId();if(!userId){element.replaceChildren();return;}
@@ -145,6 +200,15 @@ async function mountReport(element,context){
  try{
   const report=await context.api('rpc/golf_personal_annual_cost_report',{method:'POST',body:'{}'});
   if(!valid())return;element.innerHTML=reportHtml(report);
+  const overview=element.querySelector('[data-cost-overview]');
+  let scope=reportScopes.get(element)?.userId===userId?reportScopes.get(element).scope:'year',ledger=null,ledgerFailed=false;
+  const renderOverview=()=>{
+   if(!valid()||!overview)return;
+   overview.innerHTML=overviewHtml(report,scope,ledger,ledgerFailed);
+   overview.querySelectorAll('[data-cost-scope]').forEach(button=>{button.onclick=()=>{if(valid()){scope=button.dataset.costScope;reportScopes.set(element,{userId,scope});renderOverview();}};});
+  };
+  renderOverview();
+  void loadLedger(context,userId,report,valid).then(rows=>{if(valid()&&rows!==null){ledger=rows;renderOverview();}}).catch(()=>{if(valid()){ledgerFailed=true;renderOverview();}});
   element.querySelectorAll('[data-edit-round]').forEach(button=>{button.onclick=()=>{if(valid()&&/^\d+$/.test(button.dataset.editRound))context.onEdit?.(button.dataset.editRound);};});
   const editAnnual=year=>openAnnual(year,{getUserId:context.getUserId,api:context.api,membershipProrated:report.membership_prorated,renewalMonth:report.membership_renewal_month,renewalDay:report.membership_renewal_day,onSaved:()=>{if(context.getUserId()===userId&&element.isConnected&&summaries.has(element))void mountReport(element,context);}});
   element.querySelectorAll('[data-annual-year]').forEach(button=>{button.onclick=()=>{if(valid())editAnnual(button.dataset.annualYear);};});
@@ -152,7 +216,7 @@ async function mountReport(element,context){
   summaries.forEach(el=>{if(!el.isConnected)summaries.delete(el);});
  }catch{if(valid())element.innerHTML='<h1>打球收支</h1><p role="alert">暫時無法讀取完整收支，請重新整理；未顯示不完整的平均。</p>';}
 }
-const api={cents,decimal,total,greenFee,netCost,money,summary,summaryHtml,annualPayload,annualTotal,annualYearsHtml,membershipPeriod,membershipNoticeHtml,openAnnual,reportHtml,mountReport,mountSummary,payload,open,close,clearMemory};
+const api={ledgerStats,scopedLedger,loadLedger,overviewHtml,cents,decimal,total,greenFee,netCost,money,summary,summaryHtml,annualPayload,annualTotal,annualYearsHtml,membershipPeriod,membershipNoticeHtml,openAnnual,reportHtml,mountReport,mountSummary,payload,open,close,clearMemory};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.FortisPersonalAmounts=api;
 })(typeof window!=='undefined'?window:globalThis);
