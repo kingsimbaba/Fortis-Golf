@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 function harness({confirmed=true,fail=false}={}){
   const calls=[],alerts=[],storage=new Map([['fortisActiveRound','draft']]);
-  const context={round:{id:'test-round'},roundHole:7,currentSession:{access_token:'test'},confirm:()=>confirmed,alert:m=>alerts.push(m),localStorage:{removeItem:k=>storage.delete(k)},document:{getElementById:()=>({innerHTML:'scores'})},showPage:p=>calls.push({page:p}),sb:async(path,opts)=>{calls.push({path,opts});if(fail)throw Error('offline');return [{active:false}];}};
+  const context={fortisUpdateReloading:false,round:{id:'test-round'},roundHole:7,currentSession:{access_token:'test'},confirm:()=>confirmed,alert:m=>alerts.push(m),localStorage:{removeItem:k=>storage.delete(k)},document:{getElementById:()=>({innerHTML:'scores'})},showPage:p=>calls.push({page:p}),sb:async(path,opts)=>{calls.push({path,opts});if(fail)throw Error('offline');return [{active:false}];}};
   vm.createContext(context);
   vm.runInContext(source.slice(source.indexOf('let roundActionPending=false;'),source.indexOf('async function endActiveScoringSession()')),context);
   vm.runInContext("function clearActiveRound(){localStorage.removeItem('fortisActiveRound');}",context);

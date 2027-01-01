@@ -1,7 +1,9 @@
+import {wireRoundRuntime} from './round-runtime-fixture.mjs';
 import {createRequire as securityRequire} from 'node:module';
 const Security=securityRequire(import.meta.url)('../scripts/round-security.js');
 // Legacy save fixtures use the real permission predicate; no production bypass.
 function wireSecurity(ctx){
+ wireRoundRuntime(ctx);
  const original=ctx.sb;
  ctx.FortisRoundSecurity=Security;
  ctx.currentUser??={id:'owner'};

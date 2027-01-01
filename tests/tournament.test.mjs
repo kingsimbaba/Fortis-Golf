@@ -39,7 +39,9 @@ test('all inline application scripts compile',()=>{
 });
 function syncHarness(){
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
- const code=html.slice(html.indexOf('let tournamentQueue='),html.lastIndexOf('</script>'));
+ const start=html.indexOf('let tournamentQueue=');
+ assert.ok(start>=0);
+ const code=html.slice(start,html.indexOf('</script>',start));
  const calls=[],pending=[];
  const context=vm.createContext({currentUser:{id:'scorer'},FortisTournament:{snapshot,errorMessage,validId},round:{players:['A','B'],scores:[['',4]],tournament:{eventId:'e',groupId:'g',revision:0},course:[]},
   sb:async(path,options)=>{const data=JSON.parse(options.body);calls.push(data);return new Promise((resolve,reject)=>pending.push({resolve,reject}));},
