@@ -1,4 +1,4 @@
-const CACHE = 'fortis-golf-2027-01-01-cost-overview';
+const CACHE = 'fortis-golf-2027-01-02-home-stats';
 
 const ASSETS = [
   '/index.html',
